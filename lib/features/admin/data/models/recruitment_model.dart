@@ -13,7 +13,10 @@ class RecruitmentDashboardModel {
     required this.recentApplications,
   });
 
-  factory RecruitmentDashboardModel.fromJson(Map<String, dynamic> json) {
+  factory RecruitmentDashboardModel.fromJson(
+    Map<String, dynamic> json, {
+    List<dynamic>? allAdvisorsJson,
+  }) {
     int parseStat(dynamic val) {
       if (val == null) return 0;
       if (val is int) return val;
@@ -23,18 +26,60 @@ class RecruitmentDashboardModel {
 
     int total = parseStat(json['metrics']?['total_recruits']);
     int active = parseStat(json['metrics']?['active_recruits']);
-    
-    final apps = (json['recent_applications'] as List<dynamic>?)
+
+    bool isNonAdmin(RecruitedPersonModel m) =>
+        m.advisorCode.toLowerCase() != 'admin001' &&
+        m.designation.toLowerCase() != 'admin';
+
+    final recentApps = (json['recent_applications'] as List<dynamic>?)
             ?.map((e) => RecruitedPersonModel.fromJson(e))
-            .where((m) =>
-                m.advisorCode.toLowerCase() != 'admin001' &&
-                m.designation.toLowerCase() != 'admin')
+            .where(isNonAdmin)
             .toList() ??
         [];
 
-    int reviewingCount = parseStat(json['metrics']?['reviewing'] ?? json['metrics']?['reviewing_approvals']);
+    final Map<String, RecruitedPersonModel> byKey = {};
+    for (final item in recentApps) {
+      final key = item.id.isNotEmpty ? item.id : item.advisorCode;
+      byKey[key] = item;
+    }
+
+    if (allAdvisorsJson != null && allAdvisorsJson.isNotEmpty) {
+      for (final raw in allAdvisorsJson) {
+        if (raw is Map<String, dynamic>) {
+          final person = RecruitedPersonModel.fromJson(raw);
+          if (!isNonAdmin(person)) continue;
+          final key = person.id.isNotEmpty ? person.id : person.advisorCode;
+          // Prefer full record from /advisor/all or merge cleanly
+          byKey.putIfAbsent(key, () => person);
+        }
+      }
+    }
+
+    final mergedApps = byKey.values.toList()
+      ..sort((a, b) {
+        final dateCompare = b.joinedDate.compareTo(a.joinedDate);
+        if (dateCompare != 0) return dateCompare;
+        final idA = int.tryParse(a.id) ?? 0;
+        final idB = int.tryParse(b.id) ?? 0;
+        return idB.compareTo(idA);
+      });
+
+    int reviewingCount = parseStat(
+      json['metrics']?['reviewing'] ?? json['metrics']?['reviewing_approvals'],
+    );
     if (reviewingCount == 0) {
-      reviewingCount = apps.where((m) => m.status.toLowerCase() == 'reviewing').length;
+      reviewingCount =
+          mergedApps.where((m) => m.status.toLowerCase() == 'reviewing').length;
+    }
+
+    int terminatedCount = parseStat(
+      json['metrics']?['inactive_or_suspended'] ?? json['metrics']?['terminated'],
+    );
+    if (terminatedCount == 0) {
+      terminatedCount = mergedApps.where((m) {
+        final s = m.status.toLowerCase();
+        return s == 'suspended' || s == 'inactive' || s == 'terminated';
+      }).length;
     }
 
     // Subtract 1 from total and active to exclude Admin
@@ -43,8 +88,8 @@ class RecruitmentDashboardModel {
       activeRecruits: active > 0 ? active - 1 : 0,
       pendingApprovals: parseStat(json['metrics']?['pending_approvals']),
       reviewing: reviewingCount,
-      inactiveOrSuspended: parseStat(json['metrics']?['inactive_or_suspended']),
-      recentApplications: apps,
+      inactiveOrSuspended: terminatedCount,
+      recentApplications: mergedApps,
     );
   }
 }

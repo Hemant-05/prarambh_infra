@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/features/admin/presentation/providers/admin_project_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -140,10 +141,14 @@ class _AddProjectScreenState extends State<AddProjectScreen> {
   }
 
   Future<void> _pickImages() async {
-    final List<XFile> images = await _picker.pickMultiImage();
+    final List<File> images = await ImagePickerHelper.pickMultipleImages(
+      context: context,
+      title: 'Upload Project Images',
+      subtitle: 'Take a photo with camera or select from storage',
+    );
     if (images.isNotEmpty) {
       setState(
-        () => _selectedImages.addAll(images.map((img) => File(img.path))),
+        () => _selectedImages.addAll(images),
       );
     }
   }

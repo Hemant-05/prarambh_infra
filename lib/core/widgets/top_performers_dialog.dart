@@ -6,6 +6,7 @@ import 'package:prarambh_infra/core/globals.dart';
 import 'package:prarambh_infra/core/shared/models/top_performer_model.dart';
 import 'package:prarambh_infra/data/datasources/remote/api_client.dart';
 import 'package:intl/intl.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class TopPerformersDialog extends StatefulWidget {
   final String userId;
@@ -87,12 +88,7 @@ class _TopPerformersDialogState extends State<TopPerformersDialog> {
   }
 
   String _formatCurrency(double amount) {
-    if (amount >= 10000000) {
-      return '₹ ${(amount / 10000000).toStringAsFixed(1)} Cr';
-    } else if (amount >= 100000) {
-      return '₹ ${(amount / 100000).toStringAsFixed(1)} L';
-    }
-    return NumberFormat.currency(locale: 'en_IN', symbol: '₹ ', decimalDigits: 0).format(amount);
+    return PipHelper.formatPip(amount);
   }
 
   @override

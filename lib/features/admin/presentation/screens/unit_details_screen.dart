@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/features/admin/presentation/providers/admin_project_provider.dart';
 import 'package:provider/provider.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -659,7 +660,7 @@ class _UnitDetailsScreenState extends State<UnitDetailsScreen> {
                           isValid(widget.unit.plotNumber))
                         _buildSpecBox(
                           Icons.map,
-                          'Unit/Plot No.',
+                          'Unit No.',
                           isValid(widget.unit.unitNumber)
                               ? widget.unit.unitNumber
                               : widget.unit.plotNumber,
@@ -781,15 +782,14 @@ class _UpdateUnitFormState extends State<_UpdateUnitForm> {
   final List<File> _selectedUnitImages = [];
 
   Future<void> _pickImages() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.image,
+    final List<File> images = await ImagePickerHelper.pickMultipleImages(
+      context: context,
+      title: 'Upload Unit Images',
+      subtitle: 'Take a photo with camera or select from storage',
     );
-    if (result != null) {
+    if (images.isNotEmpty) {
       setState(() {
-        _selectedUnitImages.addAll(
-          result.paths.where((path) => path != null).map((path) => File(path!)),
-        );
+        _selectedUnitImages.addAll(images);
       });
     }
   }
@@ -937,7 +937,7 @@ class _UpdateUnitFormState extends State<_UpdateUnitForm> {
                   Row(
                     children: [
                       Expanded(
-                        child: _buildTextField('UNIT/PLOT NUMBER', _unitCtrl),
+                        child: _buildTextField('UNIT NUMBER', _unitCtrl),
                       ),
                       const SizedBox(width: 16),
                       Expanded(

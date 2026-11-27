@@ -40,11 +40,12 @@ class _RecruiterDashboardScreenState extends State<RecruiterDashboardScreen> {
     List<RecruitedAdvisorModel> filteredMembers = [];
     if (provider.data != null) {
       filteredMembers = provider.data!.teamMembers.where((m) {
+        final s = m.status.trim().toLowerCase();
         if (_filterStatus == 'All') return true;
         if (_filterStatus == 'Terminated') {
-          return m.status.toLowerCase() == 'suspended' || m.status.toLowerCase() == 'inactive';
+          return s == 'suspended' || s == 'inactive' || s == 'terminated';
         }
-        return m.status.toLowerCase() == _filterStatus.toLowerCase();
+        return s == _filterStatus.toLowerCase();
       }).toList();
     }
 
@@ -55,10 +56,18 @@ class _RecruiterDashboardScreenState extends State<RecruiterDashboardScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: backButton(isDark: isDark),
-        title: Text('My Recruitment', style: GoogleFonts.montserrat(color: textColor, fontWeight: FontWeight.bold)),
+        title: Text('My Team', style: GoogleFonts.montserrat(color: textColor, fontWeight: FontWeight.bold)),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.pushNamed(context, '/advisor_registration'),
+        onPressed: () async {
+          await Navigator.pushNamed(context, '/advisor_registration');
+          if (context.mounted) {
+            final id = context.read<AuthProvider>().currentUser?.id.toString() ?? '';
+            if (id.isNotEmpty) {
+              context.read<RecruitmentProvider>().fetchDashboard(id);
+            }
+          }
+        },
         backgroundColor: primaryBlue,
         icon: const Icon(Icons.person_add, color: Colors.white),
         label: Text("Add Advisor", style: GoogleFonts.montserrat(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -220,13 +229,19 @@ class _RecruiterDashboardScreenState extends State<RecruiterDashboardScreen> {
       itemBuilder: (context, index) {
         final recruit = recruitments[index];
         return InkWell(
-          onTap: () {
+          onTap: () async {
             if (recruit.status.toLowerCase() == 'reviewing') {
-              Navigator.pushNamed(
-                context, 
-                '/advisor_registration', 
+              await Navigator.pushNamed(
+                context,
+                '/advisor_registration',
                 arguments: {'advisorId': recruit.id.toString(), 'isEdit': true},
               );
+              if (context.mounted) {
+                final id = context.read<AuthProvider>().currentUser?.id.toString() ?? '';
+                if (id.isNotEmpty) {
+                  context.read<RecruitmentProvider>().fetchDashboard(id);
+                }
+              }
             }
           },
           borderRadius: BorderRadius.circular(12),
@@ -242,10 +257,10 @@ class _RecruiterDashboardScreenState extends State<RecruiterDashboardScreen> {
               children: [
                 ProfileImage(
                   imageUrl: recruit.imageUrl.isNotEmpty ? recruit.imageUrl : null,
-                  initials: recruit.name.isNotEmpty 
-                      ? recruit.name.trim().split(' ').map((l) => l.isNotEmpty ? l[0] : '').take(2).join().toUpperCase() 
+                  initials: recruit.name.isNotEmpty
+                      ? recruit.name.trim().split(' ').map((l) => l.isNotEmpty ? l[0] : '').take(2).join().toUpperCase()
                       : '?',
-                  heroTag: 'recruiter_team_${recruit.advisorCode}',
+                  heroTag: 'recruiter_team_${recruit.id}_${recruit.advisorCode}',
                   radius: 22,
                 ),
                 const SizedBox(width: 16),
@@ -255,6 +270,8 @@ class _RecruiterDashboardScreenState extends State<RecruiterDashboardScreen> {
                     children: [
                       Text(
                         recruit.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.montserrat(color: textColor, fontSize: 14, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
@@ -304,6 +321,7 @@ class _RecruiterDashboardScreenState extends State<RecruiterDashboardScreen> {
         break;
       case 'inactive':
       case 'suspended':
+      case 'terminated':
         bgColor = Colors.red;
         textColor = Colors.red;
         displayStatus = 'TERMINATED';

@@ -29,6 +29,14 @@ class _PriorityLeadsScreenState extends State<PriorityLeadsScreen> {
   DateTime? _endDate;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AdminLeadProvider>().fetchPriorityLeads();
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -46,12 +54,21 @@ class _PriorityLeadsScreenState extends State<PriorityLeadsScreen> {
     final leadProvider = context.watch<AdminLeadProvider>();
     
     // Use data from leadProvider if it has been refreshed, otherwise fallback to dashboard data
-    // Convert dashboard maps to LeadModel for consistency
-    final List<LeadModel> allLeads = leadProvider.priorityLeads.isNotEmpty 
+    // Exclude completed leads, booked leads, or dead leads from Priority Leads screen
+    final List<LeadModel> allLeads = (leadProvider.priorityLeads.isNotEmpty 
         ? leadProvider.priorityLeads 
         : (adminState.dashboardData?.priorityLeads ?? [])
             .map((item) => LeadModel.fromJson(item as Map<String, dynamic>))
-            .toList();
+            .toList())
+        .where((lead) {
+          final stage = lead.stage.toLowerCase();
+          return stage != 'completed' &&
+              stage != 'booking' &&
+              stage != 'pending_verification' &&
+              stage != 'dead' &&
+              stage != 'closed';
+        })
+        .toList();
 
     final filteredLeads = LeadFilterHelper.filterLeads(
       leads: allLeads,

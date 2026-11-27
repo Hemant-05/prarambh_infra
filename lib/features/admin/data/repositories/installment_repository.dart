@@ -66,4 +66,20 @@ class UpcomingInstallmentRepository {
       rethrow;
     }
   }
+
+  Future<List<dynamic>> exportUpcomingInstallmentsData() async {
+    try {
+      final response = await apiClient.exportUpcomingInstallmentsData();
+      if (response is Map &&
+          (response['status'] == true || response['status'] == 'success')) {
+        return (response['data'] as List<dynamic>?) ?? [];
+      }
+      throw Exception(
+        (response is Map ? response['message']?.toString() : null) ??
+            'Failed to export upcoming installments',
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

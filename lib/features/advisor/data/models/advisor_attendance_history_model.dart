@@ -73,21 +73,34 @@ class AdvisorAttendanceDetail {
     const String baseUrl = "https://workiees.com/";
     
     // Parse UTC times to local string
-    String? parseToLocal(String? timeStr, {bool isUtc = true}) {
+    String? parseToLocal(String? timeStr) {
       if (timeStr == null || timeStr.isEmpty || timeStr == 'null') return null;
       try {
         String fullDateTimeStr = timeStr.trim();
-        if (!fullDateTimeStr.contains('-')) {
+        if (fullDateTimeStr.toUpperCase().contains('AM') ||
+            fullDateTimeStr.toUpperCase().contains('PM')) {
+          return fullDateTimeStr;
+        }
+        if (!fullDateTimeStr.contains('-') && !fullDateTimeStr.contains('/')) {
           String dStr = json['meeting_date'] ?? '';
+          if (dStr.isEmpty) {
+            dStr = DateTime.now().toIso8601String().split('T').first;
+          }
           fullDateTimeStr = "$dStr $fullDateTimeStr";
         }
-        if (isUtc) {
-          if (!fullDateTimeStr.endsWith('Z')) {
-            fullDateTimeStr = '${fullDateTimeStr.replaceAll(' ', 'T')}Z';
-          }
+        fullDateTimeStr = fullDateTimeStr.replaceAll('/', '-');
+
+        bool hasOffset = fullDateTimeStr.endsWith('Z') ||
+            RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(fullDateTimeStr);
+
+        if (hasOffset) {
           return DateTime.parse(fullDateTimeStr).toLocal().toString();
         } else {
-          return DateTime.parse(fullDateTimeStr).toString();
+          String isoUtc = fullDateTimeStr.replaceAll(' ', 'T');
+          if (!isoUtc.endsWith('Z')) {
+            isoUtc = '${isoUtc}Z';
+          }
+          return DateTime.parse(isoUtc).toLocal().toString();
         }
       } catch (_) {
         return timeStr;
@@ -127,8 +140,8 @@ class AdvisorAttendanceDetail {
       endTime: json['end_time']?.toString(),
       location: json['location']?.toString(),
       status: json['status'] ?? '',
-      checkInTime: parseToLocal(json['check_in_time']?.toString(), isUtc: false),
-      checkOutTime: parseToLocal(json['check_out_time']?.toString(), isUtc: false),
+      checkInTime: parseToLocal(json['check_in_time']?.toString()),
+      checkOutTime: parseToLocal(json['check_out_time']?.toString()),
       checkInPhoto: cInPhoto,
       checkOutPhoto: cOutPhoto,
       videoPath: finalVideoUrl.isEmpty ? null : finalVideoUrl,

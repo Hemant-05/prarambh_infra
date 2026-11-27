@@ -35,7 +35,7 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
+    _tabController = TabController(length: 7, vsync: this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = context.read<AuthProvider>();
@@ -76,12 +76,15 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
         leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'site visit').toList();
         break;
       case 3:
-        leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'booking' || l.stage.toLowerCase() == 'pending_verification').toList();
+        leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'follow up').toList();
         break;
       case 4:
-        leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'completed').toList();
+        leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'booking' || l.stage.toLowerCase() == 'pending_verification').toList();
         break;
       case 5:
+        leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'completed').toList();
+        break;
+      case 6:
         leadsToExport = filteredLeads.where((l) => l.stage.toLowerCase() == 'dead').toList();
         break;
     }
@@ -93,7 +96,7 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
     
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Generating Excel file...')));
     
-    final stageNames = ['Suspecting', 'Prospecting', 'Site_Visit', 'Booking', 'Completed', 'Dead'];
+    final stageNames = ['Suspecting', 'Prospecting', 'Site_Visit', 'Follow_Up', 'Booking', 'Completed', 'Dead'];
     final prefix = 'Pipeline_${stageNames[_tabController.index]}';
     
     final success = await ExcelHelper.exportLeadsToExcel(leadsToExport, prefix: prefix);
@@ -252,6 +255,7 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
             Tab(text: 'Suspecting'),
             Tab(text: 'Prospecting'),
             Tab(text: 'Site Visit'),
+            Tab(text: 'Follow Up'),
             Tab(text: 'Booking'),
             Tab(text: 'Completed'),
             Tab(text: 'Dead Lead'),
@@ -336,6 +340,23 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
                               isPriority: _onlyPriority,
                             )
                             .where((l) => l.stage.toLowerCase() == 'site visit')
+                            .toList(),
+                        cardColor,
+                        primaryBlue,
+                        isDark,
+                      ),
+                      _buildStageList(
+                        LeadFilterHelper.filterLeads(
+                              leads: provider.leads,
+                              query: _searchController.text,
+                              category: _selectedCategory,
+                              potential: _selectedPotential,
+                              startDate: _startDate,
+                              endDate: _endDate,
+                              attempts: _selectedAttempts,
+                              isPriority: _onlyPriority,
+                            )
+                            .where((l) => l.stage.toLowerCase() == 'follow up')
                             .toList(),
                         cardColor,
                         primaryBlue,
@@ -863,6 +884,7 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
     final isBooking =
         lead.stage.toLowerCase() == 'booking' ||
         lead.stage.toLowerCase() == 'pending_verification';
+    final isFollowUp = lead.stage.toLowerCase() == 'follow up';
     final isDead = lead.stage.toLowerCase() == 'dead';
     final isCompleted = lead.stage.toLowerCase() == 'completed';
     final textColor = Theme.of(context).textTheme.bodyLarge?.color;
@@ -873,7 +895,9 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
         ? (isDark ? Colors.greenAccent : Colors.green[700]!)
         : (isBooking
               ? (isDark ? Colors.orangeAccent : Colors.orange[800]!)
-              : (isDead ? Colors.redAccent : primaryBlue));
+              : (isFollowUp
+                    ? (isDark ? Colors.purpleAccent : Colors.purple[700]!)
+                    : (isDead ? Colors.redAccent : primaryBlue)));
 
     Color backgroundColor = isCompleted
         ? (isDark
@@ -987,6 +1011,42 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
                         ),
                       ),
                       const SizedBox(width: 12),
+                      if (isDead) ...[
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => LeadDetailsScreen(lead: lead, isAdmin: false),
+                              ),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: Colors.green.withOpacity(0.3)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.replay, size: 12, color: Colors.green),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Reopen',
+                                  style: GoogleFonts.montserrat(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.green.shade800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
                       // Call Icon
                       GestureDetector(
                         onTap: () async {

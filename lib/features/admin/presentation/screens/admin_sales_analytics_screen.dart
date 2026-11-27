@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/excel_helper.dart';
+import '../../../../core/utils/ui_helper.dart';
 import '../providers/admin_analytics_provider.dart';
 import '../../data/models/sales_analytics_model.dart';
 import 'admin_deals_screen.dart';
@@ -11,6 +13,7 @@ import 'lead_management_screen.dart';
 import '../widgets/admin_add_lead_dialog.dart';
 import '../providers/admin_project_provider.dart';
 import '../../data/models/project_model.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class AdminSalesAnalyticsScreen extends StatefulWidget {
   const AdminSalesAnalyticsScreen({super.key});
@@ -32,6 +35,39 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
         projProvider.fetchProjects();
       }
     });
+  }
+
+  Future<void> _exportBusinessAnalysis() async {
+    final provider = context.read<AdminAnalyticsProvider>();
+    final records = await provider.fetchExportBusinessAnalysisData();
+    if (!mounted) return;
+
+    if (records == null) {
+      UIHelper.showError(
+        context,
+        provider.exportError ?? 'Failed to export business analytics data.',
+      );
+      return;
+    }
+
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No business analytics data available to export.'),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Generating Excel file...')),
+    );
+
+    final exported = await ExcelHelper.exportBusinessAnalysisToExcel(records);
+    if (!mounted) return;
+    if (!exported) {
+      UIHelper.showError(context, 'Failed to generate Excel file.');
+    }
   }
 
   @override
@@ -57,10 +93,23 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            onPressed: () => provider.fetchSalesAnalytics(projectId: _selectedProjectId),
-          ),
+          provider.isExporting
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.download, color: Colors.white),
+                  tooltip: 'Export Business Analytics',
+                  onPressed: _exportBusinessAnalysis,
+                ),
         ],
       ),
       body: Column(
@@ -72,7 +121,20 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
                 : provider.errorMessage != null
                     ? _buildErrorView(provider.errorMessage!)
                     : provider.analyticsData == null
-                        ? const Center(child: Text("No analytics data available"))
+                        ? RefreshIndicator(
+                            onRefresh: () => provider.fetchSalesAnalytics(
+                              projectId: _selectedProjectId,
+                            ),
+                            child: ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: const [
+                                SizedBox(height: 180),
+                                Center(
+                                  child: Text("No analytics data available"),
+                                ),
+                              ],
+                            ),
+                          )
                         : _buildMainContent(context, provider.analyticsData!),
           ),
         ],
@@ -180,9 +242,15 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
   }
 
   Widget _buildMainContent(BuildContext context, SalesAnalyticsModel data) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      physics: const BouncingScrollPhysics(),
+    return RefreshIndicator(
+      onRefresh: () => context.read<AdminAnalyticsProvider>().fetchSalesAnalytics(
+            projectId: _selectedProjectId,
+          ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -207,6 +275,7 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
           const SizedBox(height: 40),
         ],
       ),
+    ),
     );
   }
 

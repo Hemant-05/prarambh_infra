@@ -88,17 +88,38 @@ class AdvisorProfileModel {
   });
 
   factory AdvisorProfileModel.fromJson(Map<String, dynamic> json) {
-    // If the API nests the profile inside a "data" object
-    final data = json.containsKey('data') ? json['data'] : json;
+    // Handle responses wrapped in "data" and/or nested inside "advisor_details" (/advisor/profile/{id})
+    final outerData = json.containsKey('data') && json['data'] is Map
+        ? Map<String, dynamic>.from(json['data'])
+        : json;
+    final data = outerData.containsKey('advisor_details') && outerData['advisor_details'] is Map
+        ? Map<String, dynamic>.from(outerData['advisor_details'])
+        : outerData;
+    final docs = outerData.containsKey('documents') && outerData['documents'] is Map
+        ? Map<String, dynamic>.from(outerData['documents'])
+        : <String, dynamic>{};
 
     const String baseUrl = "https://workiees.com/";
-    String rawPath = data['profile_photo']?.toString() ?? '';
-    String finalPhotoUrl = rawPath.startsWith('http')
-        ? rawPath
-        : (rawPath.isNotEmpty
-              ? baseUrl +
-                    (rawPath.startsWith('/') ? rawPath.substring(1) : rawPath)
+    String resolveUrl(dynamic val, [dynamic fallbackVal]) {
+      final raw = (val != null && val.toString().trim().isNotEmpty && val.toString() != 'null')
+          ? val.toString().trim()
+          : ((fallbackVal != null && fallbackVal.toString().trim().isNotEmpty && fallbackVal.toString() != 'null')
+              ? fallbackVal.toString().trim()
               : '');
+      if (raw.isEmpty) return '';
+      if (raw.startsWith('http')) return raw;
+      return baseUrl + (raw.startsWith('/') ? raw.substring(1) : raw);
+    }
+
+    String pick(List<dynamic> candidates, [String fallback = 'N/A']) {
+      for (final c in candidates) {
+        if (c != null) {
+          final s = c.toString().trim();
+          if (s.isNotEmpty && s != 'null') return s;
+        }
+      }
+      return fallback;
+    }
 
     List<Map<String, String>> refPersons = [];
     if (data['reference_person'] != null) {
@@ -148,46 +169,48 @@ class AdvisorProfileModel {
     }
 
     return AdvisorProfileModel(
-      id: data['id']?.toString() ?? '',
-      advisorCode: data['Advisor_code'] ?? data['advisor_code'] ?? 'N/A',
-      fullName: data['full_name'] ?? data['name'] ?? 'Unknown',
-      email: data['email'] ?? 'N/A',
-      phone: data['phone'] ?? 'N/A',
-      designation: data['designation'] ?? 'Advisor',
-      status: data['status'] ?? 'Active',
-      profilePhoto: finalPhotoUrl,
-      addressCardFrontPhoto: data['addresscard_front_photo'] != null ? (data['addresscard_front_photo'].toString().startsWith('http') ? data['addresscard_front_photo'] : baseUrl + data['addresscard_front_photo']) : '',
-      addressCardBackPhoto: data['addresscard_back_photo'] != null ? (data['addresscard_back_photo'].toString().startsWith('http') ? data['addresscard_back_photo'] : baseUrl + data['addresscard_back_photo']) : '',
-      panCardPhoto: data['pancard_photo'] != null ? (data['pancard_photo'].toString().startsWith('http') ? data['pancard_photo'] : baseUrl + data['pancard_photo']) : '',
-      panCardBackPhoto: data['pancard_back_photo'] != null ? (data['pancard_back_photo'].toString().startsWith('http') ? data['pancard_back_photo'] : baseUrl + data['pancard_back_photo']) : '',
-      dob: data['date_of_birth'] ?? data['dob'] ?? 'N/A',
-      gender: data['gender'] ?? 'N/A',
-      fatherName: data['father_name'] ?? 'N/A',
-      address: data['address'] ?? 'N/A',
-      city: data['city'] ?? 'N/A',
-      state: data['state'] ?? 'N/A',
-      pincode: data['pincode'] ?? 'N/A',
-      aadhaar: data['aadhaar_number'] ?? data['aadhaar'] ?? 'N/A',
-      pan: data['pan_number'] ?? data['pan'] ?? 'N/A',
-      occupation: data['occupation'] ?? 'N/A',
-      bankName: data['bank_name'] ?? 'N/A',
-      accNumber: data['account_number'] ?? 'N/A',
-      ifsc: data['ifsc_code'] ?? data['ifsc'] ?? 'N/A',
-      nomineeName: data['nomineename'] ?? data['nominee_name'] ?? 'N/A',
-      nomineePhone: data['nomineephone'] ?? data['nominee_phone'] ?? 'N/A',
-      relationship: data['relationship'] ?? 'N/A',
-      joinedDate: data['created_at']?.toString().split(' ')[0] ?? 'N/A',
-      advisorType: data['advisor_type']?.toString() ?? 'Full-time',
-      slab: data['slab']?.toString() ?? '0',
-      leaderId: data['leader_id']?.toString() ?? '14',
-      applicationNumber: data['Application_number']?.toString() ?? data['application_number']?.toString() ?? 'N/A',
-      maritalStatus: data['Marital_status']?.toString() ?? data['marital_status']?.toString() ?? 'N/A',
-      branchCode: data['Branch_code']?.toString() ?? data['branch_code']?.toString() ?? 'N/A',
-      branchLocation: data['Branch_location']?.toString() ?? data['branch_location']?.toString() ?? 'N/A',
-      headOffice: data['Head_office']?.toString() ?? data['head_office']?.toString() ?? 'N/A',
-      primaryProfession: data['Primary_profession']?.toString() ?? data['primary_profession']?.toString() ?? 'N/A',
-      qualification: data['Qualification']?.toString() ?? data['qualification']?.toString() ?? 'N/A',
-      nationality: data['nationality']?.toString() ?? 'Indian',
+      id: pick([data['id']], ''),
+      advisorCode: pick([data['Advisor_code'], data['advisor_code']]),
+      fullName: pick([data['full_name'], data['name']], 'Unknown'),
+      email: pick([data['email']]),
+      phone: pick([data['phone']]),
+      designation: pick([data['designation']], 'Advisor'),
+      status: pick([data['status']], 'Active'),
+      profilePhoto: resolveUrl(data['profile_photo'], docs['profile_photo']),
+      addressCardFrontPhoto: resolveUrl(data['addresscard_front_photo'], docs['addresscard_front_photo']),
+      addressCardBackPhoto: resolveUrl(data['addresscard_back_photo'], docs['addresscard_back_photo']),
+      panCardPhoto: resolveUrl(data['pancard_photo'], docs['pancard_photo']),
+      panCardBackPhoto: resolveUrl(data['pancard_back_photo'], docs['pancard_back_photo']),
+      dob: pick([data['date_of_birth'], data['dob']]),
+      gender: pick([data['gender']]),
+      fatherName: pick([data['father_name']]),
+      address: pick([data['address']]),
+      city: pick([data['city']]),
+      state: pick([data['state']]),
+      pincode: pick([data['pincode']]),
+      aadhaar: pick([data['aadhaar_number'], data['aadhaar']]),
+      pan: pick([data['pan_number'], data['pan']]),
+      occupation: pick([data['occupation']]),
+      bankName: pick([data['bank_name']]),
+      accNumber: pick([data['account_number']]),
+      ifsc: pick([data['ifsc_code'], data['ifsc']]),
+      nomineeName: pick([data['nomineename'], data['nominee_name']]),
+      nomineePhone: pick([data['nomineephone'], data['nominee_phone']]),
+      relationship: pick([data['relationship']]),
+      joinedDate: data['created_at'] != null
+          ? data['created_at'].toString().split(' ')[0]
+          : 'N/A',
+      advisorType: pick([data['advisor_type']], 'Full-time'),
+      slab: pick([data['slab']], '0'),
+      leaderId: pick([data['leader_id']], '14'),
+      applicationNumber: pick([data['Application_number'], data['application_number']]),
+      maritalStatus: pick([data['Marital_status'], data['marital_status']]),
+      branchCode: pick([data['Branch_code'], data['branch_code']]),
+      branchLocation: pick([data['Branch_location'], data['branch_location']]),
+      headOffice: pick([data['Head_office'], data['head_office']]),
+      primaryProfession: pick([data['Primary_profession'], data['primary_profession']]),
+      qualification: pick([data['Qualification'], data['qualification']]),
+      nationality: pick([data['nationality']], 'Indian'),
       referencePersons: refPersons,
     );
   }

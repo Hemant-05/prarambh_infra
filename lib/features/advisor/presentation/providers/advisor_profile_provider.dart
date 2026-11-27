@@ -12,26 +12,30 @@ class AdvisorProfileProvider extends ChangeNotifier {
   AdvisorProfileModel? _profile;
   bool _isLoading = false;
   bool _isSaving = false;
+  String? _errorMessage;
+  String? _successMessage;
 
   AdvisorProfileModel? get profile => _profile;
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
+  String? get errorMessage => _errorMessage;
+  String? get successMessage => _successMessage;
 
   void clearProfile() {
     _profile = null;
     _isLoading = false;
+    _errorMessage = null;
+    _successMessage = null;
     notifyListeners();
   }
 
   Future<void> fetchProfile(String advisorId) async {
-    _profile = null;
     _isLoading = true;
     notifyListeners();
     try {
       _profile = await repository.getAdvisorProfile(advisorId);
     } catch (e) {
       debugPrint('Fetch Advisor Profile Error: $e');
-      _profile = null;
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -39,38 +43,154 @@ class AdvisorProfileProvider extends ChangeNotifier {
   }
 
   Future<void> fetchProfileByCode(String code) async {
-    _profile = null;
     _isLoading = true;
     notifyListeners();
     try {
       _profile = await repository.getAdvisorByCode(code);
     } catch (e) {
       debugPrint('Fetch Advisor By Code Error: $e');
-      _profile = null;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<AdvisorProfileModel?> fetchAdvisorById(String id) async{
+  Future<void> refreshProfile({String? id, String? advisorCode}) async {
+    if (advisorCode != null && advisorCode.isNotEmpty && advisorCode != 'N/A') {
+      await fetchProfileByCode(advisorCode);
+    } else if (id != null && id.isNotEmpty) {
+      await fetchProfile(id);
+    }
+  }
+
+  Future<AdvisorProfileModel?> fetchAdvisorById(String id) async {
     _isLoading = true;
     notifyListeners();
     AdvisorProfileModel profileModel;
-    try{
+    try {
       profileModel = await repository.getSingleAdvisor(id);
       return profileModel;
-    }catch(e){
+    } catch (e) {
       debugPrint("fetch advisor by id error : $e ");
-    }finally{
+    } finally {
       _isLoading = false;
       notifyListeners();
     }
     return null;
   }
 
+  Future<bool> requestProfileUpdateOtp(String email) async {
+    _isSaving = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+    try {
+      _successMessage = await repository.requestProfileUpdateOtp(email);
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      debugPrint('Request Profile OTP Provider Error: $e');
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> verifyAndUpdateProfile({
+    required String id,
+    String? advisorCode,
+    required String email,
+    required String otp,
+    String? fullName,
+    String? phone,
+    String? fatherName,
+    String? dob,
+    String? gender,
+    String? nomineeName,
+    String? nomineePhone,
+    String? relationship,
+    String? occupation,
+    String? aadhaar,
+    String? pan,
+    String? bankName,
+    String? accNumber,
+    String? ifsc,
+    String? address,
+    String? city,
+    String? state,
+    String? pincode,
+    String? applicationNumber,
+    String? maritalStatus,
+    String? branchCode,
+    String? branchLocation,
+    String? headOffice,
+    String? primaryProfession,
+    String? qualification,
+    String? nationality,
+    String? referencePerson,
+    File? aadharFront,
+    File? aadharBack,
+    File? panPhoto,
+    File? panBackPhoto,
+    File? profilePhoto,
+  }) async {
+    _isSaving = true;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+    try {
+      _successMessage = await repository.verifyAndUpdateProfile(
+        email: email,
+        otp: otp,
+        fullName: fullName,
+        phone: phone,
+        fatherName: fatherName,
+        dob: dob,
+        gender: gender,
+        nomineeName: nomineeName,
+        nomineePhone: nomineePhone,
+        relationship: relationship,
+        occupation: occupation,
+        aadhaar: aadhaar,
+        pan: pan,
+        bankName: bankName,
+        accNumber: accNumber,
+        ifsc: ifsc,
+        address: address,
+        city: city,
+        state: state,
+        pincode: pincode,
+        applicationNumber: applicationNumber,
+        maritalStatus: maritalStatus,
+        branchCode: branchCode,
+        branchLocation: branchLocation,
+        headOffice: headOffice,
+        primaryProfession: primaryProfession,
+        qualification: qualification,
+        nationality: nationality,
+        referencePerson: referencePerson,
+        aadharFront: aadharFront,
+        aadharBack: aadharBack,
+        panPhoto: panPhoto,
+        panBackPhoto: panBackPhoto,
+        profilePhoto: profilePhoto,
+      );
+      await refreshProfile(id: id, advisorCode: advisorCode ?? _profile?.advisorCode);
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      debugPrint('Verify & Update Profile Provider Error: $e');
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> updateProfile({
     required String id,
+    String? advisorCode,
     String? fullName,
     String? email,
     String? phone,
@@ -90,6 +210,15 @@ class AdvisorProfileProvider extends ChangeNotifier {
     String? city,
     String? state,
     String? pincode,
+    String? applicationNumber,
+    String? maritalStatus,
+    String? branchCode,
+    String? branchLocation,
+    String? headOffice,
+    String? primaryProfession,
+    String? qualification,
+    String? nationality,
+    String? referencePerson,
     File? aadharFront,
     File? aadharBack,
     File? panPhoto,
@@ -97,6 +226,7 @@ class AdvisorProfileProvider extends ChangeNotifier {
     File? profilePhoto,
   }) async {
     _isSaving = true;
+    _errorMessage = null;
     notifyListeners();
     try {
       final success = await repository.updateProfile(
@@ -120,6 +250,15 @@ class AdvisorProfileProvider extends ChangeNotifier {
         city: city,
         state: state,
         pincode: pincode,
+        applicationNumber: applicationNumber,
+        maritalStatus: maritalStatus,
+        branchCode: branchCode,
+        branchLocation: branchLocation,
+        headOffice: headOffice,
+        primaryProfession: primaryProfession,
+        qualification: qualification,
+        nationality: nationality,
+        referencePerson: referencePerson,
         aadharFront: aadharFront,
         aadharBack: aadharBack,
         panPhoto: panPhoto,
@@ -127,7 +266,7 @@ class AdvisorProfileProvider extends ChangeNotifier {
         profilePhoto: profilePhoto,
       );
       if (success) {
-        await fetchProfile(id); // Refresh profile data
+        await refreshProfile(id: id, advisorCode: advisorCode ?? _profile?.advisorCode);
       }
       return success;
     } catch (e) {

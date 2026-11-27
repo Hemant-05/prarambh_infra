@@ -4,6 +4,7 @@ import 'package:prarambh_infra/core/theme/app_colors.dart';
 import 'package:prarambh_infra/features/auth/presentation/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import '../providers/advisor_income_provider.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class MyIncomeAnalyticsScreen extends StatefulWidget {
   const MyIncomeAnalyticsScreen({super.key});
@@ -148,7 +149,7 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
     final totalPending = provider.incomeData?.summary.totalPending ?? 0;
 
     String formatCurrency(double amount) {
-      return "₹ ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}";
+      return PipHelper.formatPip(amount);
     }
 
     return Container(
@@ -185,7 +186,7 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
                 child: _buildSummaryMiniCard(
                   context,
                   "Earned",
-                  "₹${totalEarned.toStringAsFixed(0)}",
+                  PipHelper.formatPip(totalEarned),
                   Colors.green,
                   Icons.check_circle_outline,
                 ),
@@ -195,7 +196,7 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
                 child: _buildSummaryMiniCard(
                   context,
                   "Pending",
-                  "₹${totalPending.toStringAsFixed(0)}",
+                  PipHelper.formatPip(totalPending),
                   Colors.orange,
                   Icons.pending_actions,
                 ),
@@ -420,7 +421,7 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
                       ),
                       Expanded(
                         flex: 2,
-                        child: Text("₹ ${item.totalCommission.toStringAsFixed(0)}", textAlign: TextAlign.right, style: GoogleFonts.montserrat(fontWeight: FontWeight.bold, fontSize: 13)),
+                        child: Text(PipHelper.formatPip(item.totalCommission), textAlign: TextAlign.right, style: GoogleFonts.montserrat(fontWeight: FontWeight.bold, fontSize: 13)),
                       ),
                     ],
                   ),
@@ -506,15 +507,15 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
                   DataCell(_tableCell(tx.projectName, isBold: true)),
                   DataCell(_tableCell(tx.unitNumber)),
                   DataCell(_tableCell(tx.clientName ?? 'N/A')),
-                  DataCell(_tableCell("₹${tx.gross.toStringAsFixed(0)}",
+                  DataCell(_tableCell(PipHelper.formatPip(tx.gross),
                       isNumeric: true)),
                   DataCell(_tableCell(tx.slab.toStringAsFixed(0),
                       isNumeric: true)),
                   DataCell(_tableCell(
-                      "₹${tx.installmentCommission.toStringAsFixed(0)}",
+                      PipHelper.formatPip(tx.installmentCommission),
                       isNumeric: true,
                       color: isPaid ? Colors.green : null)),
-                  DataCell(_tableCell("₹${tx.net.toStringAsFixed(0)}",
+                  DataCell(_tableCell(PipHelper.formatPip(tx.net),
                       isNumeric: true, isBold: true)),
                   DataCell(
                     Container(

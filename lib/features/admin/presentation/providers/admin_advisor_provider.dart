@@ -11,10 +11,12 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
   AdminAdvisorProvider({required this.repository});
 
   List<AdvisorApplicationModel> _advisors = [];
+  List<AdvisorApplicationModel> _reviewingAdvisors = [];
   List<ReviewMessageModel> _reviewMessages = [];
   bool _isSaving = false;
 
   List<AdvisorApplicationModel> get advisors => _advisors;
+  List<AdvisorApplicationModel> get reviewingAdvisors => _reviewingAdvisors;
   List<ReviewMessageModel> get reviewMessages => _reviewMessages;
   bool get isSaving => _isSaving;
   set isSaving(bool value) {
@@ -22,11 +24,30 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
     notifyListeners();
   }
 
-  // FIX: Added the ability to pass status dynamically (e.g. 'pending', 'active')
+  // Fetch both pending and reviewing advisors at once
+  Future<void> fetchPendingAndReviewingAdvisors() async {
+    setLoading(true);
+    setError(null);
+    try {
+      final results = await Future.wait([
+        repository.getAllAdvisors(status: 'pending'),
+        repository.getAllAdvisors(status: 'reviewing'),
+      ]);
+      _advisors = results[0];
+      _reviewingAdvisors = results[1];
+    } catch (e) {
+      debugPrint('Fetch Pending & Reviewing Error: $e');
+      setError(UIHelper.summarizeError(e.toString()));
+      _advisors = [];
+      _reviewingAdvisors = [];
+    } finally {
+      setLoading(false);
+    }
+  }
+
   Future<void> fetchAdvisors({String? status}) async {
     setLoading(true);
     setError(null);
-
     try {
       _advisors = await repository.getAllAdvisors(status: status);
     } catch (e) {
@@ -42,7 +63,7 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
     isSaving = true;
     try {
       final success = await repository.approveAdvisor(advisorId);
-      if (success) await fetchAdvisors(status: 'pending');
+      if (success) await fetchPendingAndReviewingAdvisors();
       return success;
     } catch (e) {
       debugPrint('Approve Advisor Error: $e');
@@ -60,7 +81,7 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
     isSaving = true;
     try {
       final success = await repository.updateAdvisor(advisorId, data);
-      if (success) await fetchAdvisors(status: 'pending');
+      if (success) await fetchPendingAndReviewingAdvisors();
       return success;
     } catch (e) {
       debugPrint('Update Advisor Error: $e');
@@ -83,7 +104,7 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
         status,
         reason: reason,
       );
-      if (success) await fetchAdvisors(status: 'pending');
+      if (success) await fetchPendingAndReviewingAdvisors();
       return success;
     } catch (e) {
       debugPrint('Change Status Error: $e');
@@ -128,7 +149,7 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
       if (success) {
         await getReviewMessages(advisorId); // Refresh messages
         // Automatically fetch to update list if the advisor was moved to Reviewing
-        await fetchAdvisors(status: 'pending');
+        await fetchPendingAndReviewingAdvisors();
       }
       return success;
     } catch (e) {

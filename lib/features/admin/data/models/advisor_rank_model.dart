@@ -1,3 +1,5 @@
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
+
 class AdvisorRankModel {
   final int id;
   final String advisorCode;
@@ -51,12 +53,7 @@ class AdvisorRankModel {
 
   // Formatting Helpers
   String get formattedRevenue {
-    if (totalRevenue >= 100000) {
-      return "₹${(totalRevenue / 100000).toStringAsFixed(1)}L";
-    } else if (totalRevenue >= 1000) {
-      return "₹${(totalRevenue / 1000).toStringAsFixed(1)}K";
-    }
-    return "₹${totalRevenue.toStringAsFixed(0)}";
+    return PipHelper.formatPip(totalRevenue);
   }
 
   String get avatarUrl {

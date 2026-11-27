@@ -8,6 +8,7 @@ import '../../data/models/deal_model.dart';
 import '../providers/admin_deal_provider.dart';
 import '../providers/admin_project_provider.dart';
 import 'deal_management_screen.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class AdminDealsScreen extends StatefulWidget {
   final String? initialVerificationStatus;
@@ -836,7 +837,7 @@ class _AdminDealsScreenState extends State<AdminDealsScreen> {
                   (deal.tokenAmount != null &&
                           deal.tokenAmount != '0' &&
                           deal.tokenAmount != '')
-                      ? "₹${deal.tokenAmount}"
+                      ? PipHelper.formatPip(double.tryParse(deal.tokenAmount ?? '0') ?? 0)
                       : "Pending",
                   Icons.monetization_on,
                 ),

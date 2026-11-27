@@ -31,7 +31,7 @@ class _AdvisorApplicationsScreenState extends State<AdvisorApplicationsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AdminAdvisorProvider>().fetchAdvisors(status: 'pending');
+      context.read<AdminAdvisorProvider>().fetchPendingAndReviewingAdvisors();
       context.read<AdminEnquiryProvider>().fetchCareerEnquiries();
     });
   }
@@ -246,7 +246,9 @@ class _AdvisorApplicationsScreenState extends State<AdvisorApplicationsScreen> {
     }
 
     final allAdvisors = advisorProvider.advisors;
+    final allReviewingAdvisors = advisorProvider.reviewingAdvisors;
     final filteredAdvisors = filterAdvisors(allAdvisors);
+    final filteredReviewingAdvisors = filterAdvisors(allReviewingAdvisors);
 
     final filteredEnquiries = enquiryProvider.careerEnquiries.where((enquiry) {
       // Status Filter: Hide enquiries that are already handled/approved
@@ -281,7 +283,7 @@ class _AdvisorApplicationsScreenState extends State<AdvisorApplicationsScreen> {
     }).toList();
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       initialIndex: widget.initialIndex,
       child: Scaffold(
         backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF8F9FA),
@@ -303,9 +305,7 @@ class _AdvisorApplicationsScreenState extends State<AdvisorApplicationsScreen> {
               child: IconButton(
                 icon: const Icon(Icons.refresh, color: Colors.white),
                 onPressed: () {
-                  context.read<AdminAdvisorProvider>().fetchAdvisors(
-                    status: 'pending',
-                  );
+                  context.read<AdminAdvisorProvider>().fetchPendingAndReviewingAdvisors();
                   context.read<AdminEnquiryProvider>().fetchCareerEnquiries();
                 },
               ),
@@ -418,8 +418,11 @@ class _AdvisorApplicationsScreenState extends State<AdvisorApplicationsScreen> {
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
                 ),
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 tabs: const [
                   Tab(text: 'PENDING APPROVAL'),
+                  Tab(text: 'REVIEWING'),
                   Tab(text: 'CAREER INQUIREY'),
                 ],
               ),
@@ -429,6 +432,12 @@ class _AdvisorApplicationsScreenState extends State<AdvisorApplicationsScreen> {
                   children: [
                     _buildAdvisorList(
                       filteredAdvisors,
+                      advisorProvider.isLoading,
+                      cardColor,
+                      isDark,
+                    ),
+                    _buildAdvisorList(
+                      filteredReviewingAdvisors,
                       advisorProvider.isLoading,
                       cardColor,
                       isDark,

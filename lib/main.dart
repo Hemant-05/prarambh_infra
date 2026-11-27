@@ -54,6 +54,7 @@ import 'features/advisor/presentation/providers/advisor_achievement_provider.dar
 import 'features/advisor/presentation/providers/advisor_lead_provider.dart';
 import 'features/advisor/presentation/providers/advisor_leaderboard_provider.dart';
 import 'features/advisor/presentation/screens/advisor_dashboard_screen.dart';
+import 'features/advisor/presentation/screens/advisor_resale_properties_screen.dart';
 import 'features/advisor/presentation/screens/installment_calculator_screen.dart';
 import 'features/advisor/presentation/screens/advisor_leaderboard_screen.dart';
 import 'features/recruitment/presentation/providers/recruitment_provider.dart';
@@ -281,6 +282,8 @@ class MyApp extends StatelessWidget {
       '/admin_projects': (context) => const AdminProjectsScreen(),
       '/lead_management': (context) => const LeadManagementScreen(),
       '/advisor_dashboard': (context) => const AdvisorDashboardScreen(),
+      '/advisor_resale_properties': (context) =>
+          const AdvisorResalePropertiesScreen(),
       '/business_plan': (context) => const BusinessPlanScreen(),
       '/advisor_registration': (context) => const AdvisorRegistrationScreen(),
       '/recruiter_dashboard': (context) => const RecruiterDashboardScreen(),

@@ -9,6 +9,7 @@ import '../../data/models/resale_unit_model.dart';
 import 'package:prarambh_infra/features/advisor/presentation/screens/advisor_unit_details_screen.dart';
 import 'package:prarambh_infra/features/admin/data/models/unit_model.dart';
 import 'package:prarambh_infra/features/admin/data/models/project_model.dart';
+import '../../data/models/advisor_dashboard_model.dart';
 
 class AdvisorAlertsRemindersScreen extends StatefulWidget {
   const AdvisorAlertsRemindersScreen({super.key});
@@ -18,6 +19,151 @@ class AdvisorAlertsRemindersScreen extends StatefulWidget {
 }
 
 class _AdvisorAlertsRemindersScreenState extends State<AdvisorAlertsRemindersScreen> {
+  bool _isNewestFirst = true;
+
+  DateTime? _parseActionDate(String timeStr) {
+    if (timeStr.isEmpty) return null;
+    try {
+      final s = timeStr.trim();
+
+      // Check for (DD Mon) or (DD Mon YYYY)
+      final parenMatch = RegExp(r'\((.*?)\)').firstMatch(s);
+      final inner = parenMatch != null ? parenMatch.group(1)!.trim() : s;
+
+      // Pattern 1: e.g. 13 Oct, 13 Oct 2026, 2 Nov
+      final dayMonthMatch = RegExp(r'(\d{1,2})\s+([A-Za-z]{3,9})(?:\s+(\d{4}))?').firstMatch(inner);
+      if (dayMonthMatch != null) {
+        final day = int.tryParse(dayMonthMatch.group(1)!) ?? 1;
+        final monStr = dayMonthMatch.group(2)!.substring(0, 3).toLowerCase();
+        final currentYear = DateTime.now().year;
+        final year = dayMonthMatch.group(3) != null
+            ? (int.tryParse(dayMonthMatch.group(3)!) ?? currentYear)
+            : currentYear;
+
+        const months = {
+          'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+          'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+        };
+
+        if (months.containsKey(monStr)) {
+          return DateTime(year, months[monStr]!, day);
+        }
+      }
+
+      // Pattern 2: ISO YYYY-MM-DD
+      final isoMatch = RegExp(r'(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(inner);
+      if (isoMatch != null) {
+        return DateTime(
+          int.parse(isoMatch.group(1)!),
+          int.parse(isoMatch.group(2)!),
+          int.parse(isoMatch.group(3)!),
+        );
+      }
+
+      // Pattern 3: DD-MM-YYYY or DD/MM/YYYY
+      final dmyMatch = RegExp(r'(\d{1,2})[-/](\d{1,2})[-/](\d{4})').firstMatch(inner);
+      if (dmyMatch != null) {
+        return DateTime(
+          int.parse(dmyMatch.group(3)!),
+          int.parse(dmyMatch.group(2)!),
+          int.parse(dmyMatch.group(1)!),
+        );
+      }
+
+      return DateTime.tryParse(inner);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<PendingAction> _sortActions(List<PendingAction> actions) {
+    if (actions.isEmpty) return [];
+
+    final indexedActions = actions.asMap().entries.map((entry) {
+      return (index: entry.key, action: entry.value, date: _parseActionDate(entry.value.time));
+    }).toList();
+
+    indexedActions.sort((a, b) {
+      if (a.date != null && b.date != null) {
+        final cmp = _isNewestFirst ? b.date!.compareTo(a.date!) : a.date!.compareTo(b.date!);
+        if (cmp != 0) return cmp;
+      } else if (a.date != null) {
+        return _isNewestFirst ? -1 : 1;
+      } else if (b.date != null) {
+        return _isNewestFirst ? 1 : -1;
+      }
+      return _isNewestFirst ? b.index.compareTo(a.index) : a.index.compareTo(b.index);
+    });
+
+    return indexedActions.map((e) => e.action).toList();
+  }
+
+  void _showSortPicker(BuildContext context, bool isDark, Color primaryBlue) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Sort Reminders',
+                  style: GoogleFonts.montserrat(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: Icon(
+                    _isNewestFirst ? Icons.check_circle : Icons.circle_outlined,
+                    color: _isNewestFirst ? primaryBlue : Colors.grey,
+                  ),
+                  title: Text(
+                    'Newest First (Latest on top)',
+                    style: GoogleFonts.montserrat(
+                      fontWeight: _isNewestFirst ? FontWeight.bold : FontWeight.w500,
+                      color: _isNewestFirst ? primaryBlue : (isDark ? Colors.white70 : Colors.black87),
+                      fontSize: 14,
+                    ),
+                  ),
+                  onTap: () {
+                    setState(() => _isNewestFirst = true);
+                    Navigator.pop(ctx);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(
+                    !_isNewestFirst ? Icons.check_circle : Icons.circle_outlined,
+                    color: !_isNewestFirst ? primaryBlue : Colors.grey,
+                  ),
+                  title: Text(
+                    'Oldest First',
+                    style: GoogleFonts.montserrat(
+                      fontWeight: !_isNewestFirst ? FontWeight.bold : FontWeight.w500,
+                      color: !_isNewestFirst ? primaryBlue : (isDark ? Colors.white70 : Colors.black87),
+                      fontSize: 14,
+                    ),
+                  ),
+                  onTap: () {
+                    setState(() => _isNewestFirst = false);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
   void _handleResaleTap(BuildContext context, ResaleUnitModel resale) {
     final projectProvider = context.read<AdvisorProjectProvider>();
     ProjectModel? project = projectProvider.projects.firstWhere(
@@ -165,6 +311,7 @@ class _AdvisorAlertsRemindersScreenState extends State<AdvisorAlertsRemindersScr
   Widget build(BuildContext context) {
     final provider = context.watch<AdvisorDashboardProvider>();
     final allActions = provider.data?.pendingActions ?? [];
+    final sortedActions = _sortActions(allActions);
     final resaleUnits = provider.resaleUnits.where((u) => u.isAvailable).toList();
     
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -197,20 +344,50 @@ class _AdvisorAlertsRemindersScreenState extends State<AdvisorAlertsRemindersScr
                   'TASKS & ALERTS',
                   style: GoogleFonts.montserrat(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: isDark ? Colors.white70 : Colors.black54),
                 ),
+                const Spacer(),
+                if (allActions.isNotEmpty)
+                  GestureDetector(
+                    onTap: () => _showSortPicker(context, isDark, primaryBlue),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: primaryBlue.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: primaryBlue.withOpacity(0.25)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.swap_vert_rounded, size: 14, color: primaryBlue),
+                          const SizedBox(width: 4),
+                          Text(
+                            _isNewestFirst ? 'Newest First' : 'Oldest First',
+                            style: GoogleFonts.montserrat(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: primaryBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: primaryBlue),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
           
           // Tasks list
           Expanded(
-            child: _buildTaskList(allActions, isDark, primaryBlue),
+            child: _buildTaskList(sortedActions, isDark, primaryBlue),
           )
         ],
       )
     );
   }
 
-  Widget _buildTaskList(List actions, bool isDark, Color primaryBlue) {
+  Widget _buildTaskList(List<PendingAction> actions, bool isDark, Color primaryBlue) {
     if (actions.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(20),

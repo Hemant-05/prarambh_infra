@@ -11,10 +11,14 @@ class AdminProvider extends ChangeNotifier with ErrorHandlerMixin {
   AdminDashboardModel? _dashboardData;
   int _dashboardIndex = 0;
   String? _selectedProjectId;
+  bool _isExporting = false;
+  String? _exportError;
 
   AdminDashboardModel? get dashboardData => _dashboardData;
   String? get selectedProjectId => _selectedProjectId;
   int get dashboardIndex => _dashboardIndex;
+  bool get isExporting => _isExporting;
+  String? get exportError => _exportError;
 
   void setDashboardIndex(int index) {
     _dashboardIndex = index;
@@ -39,6 +43,24 @@ class AdminProvider extends ChangeNotifier with ErrorHandlerMixin {
       setError(e.toString());
     } finally {
       setLoading(false);
+    }
+  }
+
+  Future<dynamic> fetchExportBusinessMisData() async {
+    _isExporting = true;
+    _exportError = null;
+    notifyListeners();
+
+    try {
+      final data = await adminRepository.exportBusinessMisData();
+      _isExporting = false;
+      notifyListeners();
+      return data;
+    } catch (e) {
+      _exportError = e.toString().replaceAll('Exception: ', '');
+      _isExporting = false;
+      notifyListeners();
+      return null;
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/advisor_leaderboard_provider.dart';
 import '../../data/models/advisor_leaderboard_model.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class AdvisorLeaderboardScreen extends StatefulWidget {
   const AdvisorLeaderboardScreen({super.key});
@@ -26,11 +27,11 @@ class _AdvisorLeaderboardScreenState extends State<AdvisorLeaderboardScreen> {
 
   String _formatCurrency(double amount) {
     if (amount >= 100000) {
-      return "₹${(amount / 100000).toStringAsFixed(1)}L";
+      return PipHelper.formatPip(amount);
     } else if (amount >= 1000) {
-      return "₹${(amount / 1000).toStringAsFixed(1)}K";
+      return PipHelper.formatPip(amount);
     }
-    return "₹${amount.toStringAsFixed(0)}";
+    return PipHelper.formatPip(amount);
   }
 
   String _getMonthName(int month) {

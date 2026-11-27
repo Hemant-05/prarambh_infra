@@ -49,7 +49,7 @@ class PdfReceiptGenerator {
                     pw.SizedBox(height: 4),
                     pw.Text('Net Rate: N/A'),
                     pw.SizedBox(height: 4),
-                    pw.Text('Total Value: ${deal.paymentAmount ?? "0"}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                    pw.Text('Total Value: ${_formatPip(deal.paymentAmount)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
                   ]
                 )
               ),
@@ -63,7 +63,7 @@ class PdfReceiptGenerator {
                 headers: ['Amount', 'Date', 'Mode', 'Status'],
                 data: [
                   [
-                    deal.tokenAmount ?? "0",
+                    _formatPip(deal.tokenAmount),
                     deal.tokenDate ?? "N/A",
                     (deal.tokenPaymentMode ?? "N/A").toUpperCase(),
                     'Received'
@@ -84,7 +84,7 @@ class PdfReceiptGenerator {
                   headers: ['Amount', 'Due Date', 'Mode', 'Received Date', 'Status'],
                   data: deal.installments.map((inst) {
                     return [
-                      '${inst['amount'] ?? "0"}',
+                      _formatPip(inst['amount']),
                       inst['date'] ?? "N/A",
                       (inst['payment_mode'] ?? "-").toUpperCase(),
                       inst['received_date'] ?? "-",
@@ -108,5 +108,14 @@ class PdfReceiptGenerator {
     
     // Share the generated PDF
     await Share.shareXFiles([XFile(file.path)], text: 'Booking Receipt for ${deal.clientName}');
+  }
+
+  static String _formatPip(dynamic amount) {
+    if (amount == null) return "0 PIP";
+    final clean = amount.toString().replaceAll(RegExp(r'[^0-9.]'), '');
+    final rupees = double.tryParse(clean) ?? 0.0;
+    final pip = rupees / 1000.0;
+    if (pip == pip.truncateToDouble()) return '${pip.toStringAsFixed(0)} PIP';
+    return '${pip.toStringAsFixed(2)} PIP';
   }
 }

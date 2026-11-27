@@ -6,6 +6,9 @@ import 'package:intl/intl.dart';
 import 'package:prarambh_infra/features/admin/presentation/providers/installment_provider.dart';
 import 'package:prarambh_infra/features/admin/data/models/installment_model.dart';
 import 'package:prarambh_infra/features/advisor/presentation/screens/installment_details_screen.dart';
+import 'package:prarambh_infra/core/utils/excel_helper.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
+import 'package:prarambh_infra/core/utils/ui_helper.dart';
 
 class AdminUpcomingInstallmentsScreen extends StatefulWidget {
   const AdminUpcomingInstallmentsScreen({super.key});
@@ -38,6 +41,40 @@ class _AdminUpcomingInstallmentsScreenState extends State<AdminUpcomingInstallme
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _exportUpcomingInstallments() async {
+    final provider = context.read<InstallmentProvider>();
+    final records = await provider.fetchExportUpcomingInstallmentsData();
+    if (!mounted) return;
+
+    if (records == null) {
+      UIHelper.showError(
+        context,
+        provider.exportError ?? 'Failed to export upcoming installments.',
+      );
+      return;
+    }
+
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No upcoming installments available to export.'),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Generating Excel file...')),
+    );
+
+    final exported =
+        await ExcelHelper.exportUpcomingInstallmentsToExcel(records);
+    if (!mounted) return;
+    if (!exported) {
+      UIHelper.showError(context, 'Failed to generate Excel file.');
+    }
   }
 
   List<UpcomingInstallmentModel> _getFilteredInstallments(List<UpcomingInstallmentModel> installments) {
@@ -90,10 +127,23 @@ class _AdminUpcomingInstallmentsScreenState extends State<AdminUpcomingInstallme
           ),
         ),
         actions: [
-          IconButton(
-            icon: Icon(_isFilterVisible ? Icons.filter_list_off : Icons.filter_list, color: Colors.white, size: 20),
-            onPressed: () => setState(() => _isFilterVisible = !_isFilterVisible),
-          ),
+          provider.isExporting
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.download, color: Colors.white, size: 22),
+                  tooltip: 'Export Upcoming Installments',
+                  onPressed: _exportUpcomingInstallments,
+                ),
         ],
       ),
       body: Column(
@@ -116,7 +166,7 @@ class _AdminUpcomingInstallmentsScreenState extends State<AdminUpcomingInstallme
 
   Widget _buildAdminHeader(BuildContext context, InstallmentProvider provider) {
     final primaryBlue = Theme.of(context).primaryColor;
-    final amountFormatter = NumberFormat.currency(symbol: '₹', locale: 'en_IN', decimalDigits: 0);
+    // amountFormatter replaced with PipHelper
     final filtered = _getFilteredInstallments(provider.upcomingInstallments);
 
     double totalAmount = filtered.fold(0, (sum, item) => sum + (double.tryParse(item.installmentAmount) ?? 0));
@@ -128,39 +178,65 @@ class _AdminUpcomingInstallmentsScreenState extends State<AdminUpcomingInstallme
       color: primaryBlue,
       child: Column(
         children: [
-          // Search Bar
-          Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) => setState(() {}),
-              textAlignVertical: TextAlignVertical.center,
-              cursorColor: Colors.white,
-              style: GoogleFonts.montserrat(color: Colors.black, fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'Search advisor, client, code, unit...',
-                hintStyle: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
-                prefixIcon: const Icon(Icons.search, color: Colors.black, size: 18),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                suffixIcon: _searchController.text.isNotEmpty 
-                  ? IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-                      onPressed: () => setState(() => _searchController.clear()),
-                    )
-                  : null,
+          // Search Bar & Filter Toggle Button
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (v) => setState(() {}),
+                    textAlignVertical: TextAlignVertical.center,
+                    cursorColor: Colors.white,
+                    style: GoogleFonts.montserrat(color: Colors.black, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'Search advisor, client, code, unit...',
+                      hintStyle: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
+                      prefixIcon: const Icon(Icons.search, color: Colors.black, size: 18),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close, color: Colors.black54, size: 16),
+                              onPressed: () => setState(() => _searchController.clear()),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              InkWell(
+                onTap: () => setState(() => _isFilterVisible = !_isFilterVisible),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  height: 40,
+                  width: 40,
+                  decoration: BoxDecoration(
+                    color: _isFilterVisible
+                        ? Colors.white
+                        : Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    _isFilterVisible ? Icons.filter_list_off : Icons.filter_list,
+                    color: _isFilterVisible ? primaryBlue : Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              _summaryBox(context, 'FILTERED DUE', amountFormatter.format(totalAmount)),
+              _summaryBox(context, 'FILTERED DUE', PipHelper.formatPip(totalAmount)),
               const SizedBox(width: 12),
               _summaryBox(context, 'COUNT', count),
             ],
@@ -344,7 +420,7 @@ class _AdminUpcomingInstallmentsScreenState extends State<AdminUpcomingInstallme
   Widget _buildAdminInstallmentCard(BuildContext context, UpcomingInstallmentModel installment) {
      final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryBlue = Theme.of(context).primaryColor;
-    final amountFormatter = NumberFormat.currency(symbol: '₹', locale: 'en_IN', decimalDigits: 0);
+    // amountFormatter replaced with PipHelper
     
     final dueDate = DateTime.parse(installment.installmentDate);
     final isOverdue = installment.isOverdue;
@@ -398,7 +474,7 @@ class _AdminUpcomingInstallmentsScreenState extends State<AdminUpcomingInstallme
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                amountFormatter.format(double.tryParse(installment.installmentAmount) ?? 0),
+                PipHelper.formatPip(double.tryParse(installment.installmentAmount) ?? 0),
                 style: GoogleFonts.montserrat(fontSize: 18, fontWeight: FontWeight.bold, color: primaryBlue),
               ),
               TextButton(

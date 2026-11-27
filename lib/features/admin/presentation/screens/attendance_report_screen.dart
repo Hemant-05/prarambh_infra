@@ -207,8 +207,11 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen>
                             children: [
                               _infoChip(Icons.calendar_today_outlined, _formatDate(meeting.date), Colors.grey[600]!),
                               _infoChip(Icons.access_time_outlined, "${_formatTime(meeting.time)} - ${_formatTime(meeting.endTime)}", Colors.grey[600]!),
-                              if (meeting.location.isNotEmpty)
-                                _infoChip(Icons.location_on_outlined, meeting.location, Colors.grey[600]!),
+                              _infoChip(
+                                Icons.location_on_outlined,
+                                meeting.location.isNotEmpty ? meeting.location : "Location: Not Set",
+                                meeting.location.isNotEmpty ? Colors.grey[600]! : Colors.orange.shade700,
+                              ),
                             ],
                           ),
                           if (meeting.imageUrl.isNotEmpty || meeting.videoUrl.isNotEmpty) ...[
@@ -456,11 +459,11 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen>
         ? r.checkInPhoto
         : (r['check_in_photo'] ?? '');
     final String time = r is AttendanceRecord
-        ? r.checkInTime
-        : (r['check_in_time']?.toString().split(' ').last ?? '--:--');
+        ? r.checkInTime  // already converted to local by AttendanceRecord.fromJson
+        : _utcToLocalTimeStr(r['check_in_time']?.toString() ?? '');
     final String outTime = r is AttendanceRecord
-        ? r.checkOutTime
-        : (r['check_out_time']?.toString().split(' ').last ?? '--:--');
+        ? r.checkOutTime  // stored as IST, already correct
+        : _extractTimeStr(r['check_out_time']?.toString() ?? '');
     final String outPhoto = r is AttendanceRecord
         ? r.checkOutPhoto
         : (r['check_out_photo'] ?? '');
@@ -754,19 +757,51 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen>
     );
   }
 
+  /// Converts a UTC datetime string from the DB ("2026-11-01 08:16:09") to local
+  /// time string "HH:mm:ss" (IST). Used for check_in_time which backend stores UTC.
+  String _utcToLocalTimeStr(String raw) {
+    if (raw.isEmpty || raw == 'null') return '';
+    try {
+      String str = raw.trim();
+      // Build full datetime if only time portion given
+      if (!str.contains('-') && !str.contains('/')) {
+        str = '${DateTime.now().toIso8601String().split('T').first} $str';
+      }
+      final isoStr = str.replaceAll(' ', 'T');
+      final utcDt = DateTime.parse(isoStr.endsWith('Z') ? isoStr : '${isoStr}Z');
+      final localDt = utcDt.toLocal();
+      return '${localDt.hour.toString().padLeft(2,'0')}:${localDt.minute.toString().padLeft(2,'0')}:${localDt.second.toString().padLeft(2,'0')}';
+    } catch (_) {
+      // Fallback: strip date part
+      return _extractTimeStr(raw);
+    }
+  }
+
+  /// Extracts the time part from "2026-11-01 13:53:39" → "13:53:39".
+  /// Used for check_out_time which backend stores in IST (no conversion needed).
+  String _extractTimeStr(String raw) {
+    if (raw.isEmpty || raw == 'null') return '';
+    final str = raw.trim();
+    if (str.contains(' ')) return str.split(' ').last;
+    if (str.contains('T')) return str.split('T').last.split('.').first;
+    return str;
+  }
+
+  /// Formats any HH:mm:ss or already-formatted time string to h:mm AM/PM.
   String _formatTime(String timeStr) {
     if (timeStr.isEmpty || timeStr == '--:--') return timeStr;
     try {
       final upper = timeStr.toUpperCase();
       if (upper.contains('AM') || upper.contains('PM')) return timeStr;
-      
+
+      // Strip date portion if still present
       String t = timeStr;
       if (t.contains('T')) {
         t = t.split('T').last;
       } else if (t.contains(' ')) {
         t = t.split(' ').last;
       }
-      
+
       final parts = t.split(':');
       if (parts.isEmpty) return timeStr;
       final hour = int.parse(parts[0]);

@@ -73,7 +73,7 @@ class TokenReceiptGenerator {
                 // Payment Details
                 pw.Text('PAYMENT DETAILS', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
                 pw.SizedBox(height: 10),
-                _buildRow('Token Amount:', 'INR $tokenAmount'),
+                _buildRow('Token Amount:', _formatTokenAsPip(tokenAmount)),
                 _buildRow('Mode of Payment:', modeOfPayment),
                 _buildRow('Due Date:', dueDate),
                 _buildRow('Status:', status.toUpperCase()),
@@ -123,6 +123,16 @@ class TokenReceiptGenerator {
       print('Error saving PDF: $e');
       return null;
     }
+  }
+
+  static String _formatTokenAsPip(String amountStr) {
+    final cleaned = amountStr.replaceAll(RegExp(r'[^0-9.]'), '');
+    final rupees = double.tryParse(cleaned) ?? 0;
+    final pip = rupees / 1000.0;
+    final formatted = pip == pip.truncateToDouble()
+        ? pip.toStringAsFixed(0)
+        : pip.toStringAsFixed(2);
+    return '$formatted PIP';
   }
 
   static pw.Widget _buildRow(String label, String value) {

@@ -89,15 +89,34 @@ class MeetingModel {
 
     // Parse video URL
     const String baseUrl = "https://workiees.com/";
-    String rawVideoUrl = json['video_url'] ?? json['video'] ?? json['video_path'] ?? '';
+    String rawVideoUrl = '';
+    if (json['video_path'] != null && json['video_path'].toString().trim().isNotEmpty && json['video_path'].toString() != 'null') {
+      rawVideoUrl = json['video_path'].toString().trim();
+    } else if (json['video_url'] != null && json['video_url'].toString().trim().isNotEmpty && json['video_url'].toString() != 'null') {
+      rawVideoUrl = json['video_url'].toString().trim();
+    } else if (json['video'] != null && json['video'].toString().trim().isNotEmpty && json['video'].toString() != 'null') {
+      rawVideoUrl = json['video'].toString().trim();
+    }
+
     String finalVideoUrl = rawVideoUrl.startsWith('http')
         ? rawVideoUrl
         : (rawVideoUrl.isNotEmpty ? baseUrl + (rawVideoUrl.startsWith('/') ? rawVideoUrl.substring(1) : rawVideoUrl) : '');
 
-    String rawImageUrl = json['image'] ?? json['image_url'] ?? '';
+    String rawImageUrl = '';
+    if (json['image'] != null && json['image'].toString().trim().isNotEmpty && json['image'].toString() != 'null') {
+      rawImageUrl = json['image'].toString().trim();
+    } else if (json['image_path'] != null && json['image_path'].toString().trim().isNotEmpty && json['image_path'].toString() != 'null') {
+      rawImageUrl = json['image_path'].toString().trim();
+    } else if (json['image_url'] != null && json['image_url'].toString().trim().isNotEmpty && json['image_url'].toString() != 'null') {
+      rawImageUrl = json['image_url'].toString().trim();
+    }
+
     String finalImageUrl = rawImageUrl.startsWith('http')
         ? rawImageUrl
         : (rawImageUrl.isNotEmpty ? baseUrl + (rawImageUrl.startsWith('/') ? rawImageUrl.substring(1) : rawImageUrl) : '');
+
+    String parsedLocation = (json['location'] ?? json['meeting_location'] ?? '')?.toString().trim() ?? '';
+    if (parsedLocation == 'null') parsedLocation = '';
 
     return MeetingModel(
       id: json['id']?.toString() ?? '',
@@ -106,7 +125,7 @@ class MeetingModel {
       date: dateStr,
       time: startTimeStr,
       endTime: endTimeStr,
-      location: json['location'] ?? '',
+      location: parsedLocation,
       status: calculatedStatus,
       createdAt: json['created_at'] ?? '',
       attendanceRecords: records.map((e) => AttendanceRecord.fromJson(e)).toList(),
@@ -152,13 +171,45 @@ class AttendanceRecord {
   }
 
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) {
-    // Helper to extract ONLY time from a possible date-time string
-    String extractTime(dynamic val) {
+    // Parses a UTC datetime string (from the server) to local time and returns "HH:mm:ss".
+    // check_in_time is stored in UTC by the backend (PHP NOW() without timezone).
+    // check_out_time is stored in IST by the backend (uses Asia/Kolkata).
+    String parseUtcToLocalTime(dynamic val) {
       if (val == null || val == 'null') return '';
-      final str = val.toString();
-      if (str.contains(' ')) {
-        return str.split(' ').last;
+      final str = val.toString().trim();
+      if (str.isEmpty) return '';
+      // Already formatted with AM/PM — return as-is
+      final upper = str.toUpperCase();
+      if (upper.contains('AM') || upper.contains('PM')) return str;
+      try {
+        // Build a full datetime string if only time was given
+        String fullStr = str;
+        if (!str.contains('-') && !str.contains('/')) {
+          // Only a time part like "08:16:09" — prepend today's date
+          fullStr = '${DateTime.now().toIso8601String().split('T').first} $str';
+        }
+        // Replace space with T for ISO parsing
+        final isoStr = fullStr.replaceAll(' ', 'T');
+        // Treat as UTC (no Z suffix in DB): append Z to indicate UTC
+        final utcDt = DateTime.parse(isoStr.endsWith('Z') ? isoStr : '${isoStr}Z');
+        // Convert to device local time
+        final localDt = utcDt.toLocal();
+        // Return as HH:mm:ss for display helper to format
+        return '${localDt.hour.toString().padLeft(2,'0')}:${localDt.minute.toString().padLeft(2,'0')}:${localDt.second.toString().padLeft(2,'0')}';
+      } catch (_) {
+        // Fallback: just extract the time portion
+        if (str.contains(' ')) return str.split(' ').last;
+        return str;
       }
+    }
+
+    // check_out_time is stored in IST — just extract the time part, no UTC conversion needed
+    String extractLocalTime(dynamic val) {
+      if (val == null || val == 'null') return '';
+      final str = val.toString().trim();
+      if (str.isEmpty) return '';
+      if (str.contains(' ')) return str.split(' ').last;
+      if (str.contains('T')) return str.split('T').last.split('.').first;
       return str;
     }
 
@@ -167,8 +218,8 @@ class AttendanceRecord {
       advisorId: json['advisor_id']?.toString() ?? '',
       advisorName: json['full_name'] ?? json['advisor_name'] ?? 'Unknown',
       advisorCode: json['Advisor_code'] ?? json['advisor_code'] ?? '',
-      checkInTime: extractTime(json['check_in_time']),
-      checkOutTime: extractTime(json['check_out_time']),
+      checkInTime: parseUtcToLocalTime(json['check_in_time']),
+      checkOutTime: extractLocalTime(json['check_out_time']),
       duration: json['duration'] ?? '',
       checkInPhoto: json['check_in_photo'] ?? '',
       checkOutPhoto: json['check_out_photo'] ?? '',

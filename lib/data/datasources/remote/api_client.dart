@@ -148,6 +148,48 @@ abstract class ApiClient {
     @Part(name: "profile_photo") File? profilePhoto,
   );
 
+  @POST("/advisor/profile-update/request-otp")
+  Future<dynamic> requestProfileUpdateOtp(@Body() dynamic body);
+
+  @MultiPart()
+  @POST("/advisor/profile-update/verify-and-update")
+  Future<dynamic> verifyAndUpdateAdvisorProfile(
+    @Part(name: "email") String email,
+    @Part(name: "otp") String otp,
+    @Part(name: "full_name") String? fullName,
+    @Part(name: "phone") String? phone,
+    @Part(name: "father_name") String? fatherName,
+    @Part(name: "date_of_birth") String? dob,
+    @Part(name: "gender") String? gender,
+    @Part(name: "nomineename") String? nomineeName,
+    @Part(name: "nomineephone") String? nomineePhone,
+    @Part(name: "relationship") String? relationship,
+    @Part(name: "occupation") String? occupation,
+    @Part(name: "aadhaar_number") String? aadhaar,
+    @Part(name: "pan_number") String? pan,
+    @Part(name: "bank_name") String? bankName,
+    @Part(name: "account_number") String? accNumber,
+    @Part(name: "ifsc_code") String? ifsc,
+    @Part(name: "address") String? address,
+    @Part(name: "city") String? city,
+    @Part(name: "state") String? state,
+    @Part(name: "pincode") String? pincode,
+    @Part(name: "application_number") String? applicationNumber,
+    @Part(name: "marital_status") String? maritalStatus,
+    @Part(name: "branch_code") String? branchCode,
+    @Part(name: "branch_location") String? branchLocation,
+    @Part(name: "head_office") String? headOffice,
+    @Part(name: "primary_profession") String? primaryProfession,
+    @Part(name: "qualification") String? qualification,
+    @Part(name: "nationality") String? nationality,
+    @Part(name: "reference_person") String? referencePerson,
+    @Part(name: "addresscard_front_photo") File? aadharFront,
+    @Part(name: "addresscard_back_photo") File? aadharBack,
+    @Part(name: "pancard_photo") File? panPhoto,
+    @Part(name: "pancard_back_photo") File? panBackPhoto,
+    @Part(name: "profile_photo") File? profilePhoto,
+  );
+
   @POST("/advisor/status/{id}")
   Future<dynamic> changeAdvisorStatus(
     @Path("id") String id,
@@ -471,18 +513,14 @@ abstract class ApiClient {
     @Part(name: "meeting_date") String meetingDate,
     @Part(name: "start_time") String startTime,
     @Part(name: "end_time") String endTime,
+    @Part(name: "location") String? location,
     @Part(name: "image") File? image,
   );
 
-  @MultiPart()
   @PUT("/meetings/update/{id}")
   Future<dynamic> updateMeeting(
     @Path("id") String id,
-    @Part(name: "title") String? title,
-    @Part(name: "meeting_date") String? meetingDate,
-    @Part(name: "start_time") String? startTime,
-    @Part(name: "end_time") String? endTime,
-    @Part(name: "image") File? image,
+    @Body() dynamic data,
   );
 
   @GET("/meetings")
@@ -511,16 +549,18 @@ abstract class ApiClient {
   Future<dynamic> checkInAttendance(
     @Part(name: "meeting_id") String meetingId,
     @Part(name: "advisor_id") String advisorId,
-    @Part(name: "check_in_photo") File photo,
-  );
+    @Part(name: "check_in_photo") File photo, {
+    @Part(name: "check_in_time") String? checkInTime,
+  });
 
   @MultiPart()
   @POST("/attendance/check-out")
   Future<dynamic> checkOutAttendance(
     @Part(name: "meeting_id") String meetingId,
     @Part(name: "advisor_id") String advisorId,
-    @Part(name: "check_out_photo") File photo,
-  );
+    @Part(name: "check_out_photo") File photo, {
+    @Part(name: "check_out_time") String? checkOutTime,
+  });
 
   // ==========================================
   // 11. Contests
@@ -724,6 +764,29 @@ abstract class ApiClient {
 
   @GET("/installments/upcoming")
   Future<dynamic> getUpcomingInstallments(
+    @Query("advisor_code") String? advisorCode,
+  );
+
+  // ==========================================
+  // 19. Data Exports
+  // ==========================================
+  @GET("/export/recruitment")
+  Future<dynamic> exportRecruitmentData();
+
+  @GET("/export/meetings")
+  Future<dynamic> exportMeetingsData();
+
+  @GET("/export/business-analysis")
+  Future<dynamic> exportBusinessAnalysisData();
+
+  @GET("/export/upcoming-installments")
+  Future<dynamic> exportUpcomingInstallmentsData();
+
+  @GET("/export/business-mis")
+  Future<dynamic> exportBusinessMisData();
+
+  @GET("/export/advisor-income")
+  Future<dynamic> exportAdvisorIncomeData(
     @Query("advisor_code") String? advisorCode,
   );
 }

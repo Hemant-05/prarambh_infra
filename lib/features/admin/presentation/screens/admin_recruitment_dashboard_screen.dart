@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/excel_helper.dart';
 import '../../../../core/widgets/back_button.dart';
 import '../../../../core/utils/ui_helper.dart';
 import '../providers/admin_recruitment_provider.dart';
@@ -24,6 +25,49 @@ class _AdminRecruitmentDashboardScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AdminRecruitmentProvider>().fetchDashboard();
     });
+  }
+
+  Future<void> _exportRecruitmentData() async {
+    final provider = context.read<AdminRecruitmentProvider>();
+    final records = await provider.fetchExportRecruitmentData();
+    if (!mounted) return;
+
+    if (records == null) {
+      UIHelper.showError(
+        context,
+        provider.exportError ?? 'Failed to export recruitment data.',
+      );
+      return;
+    }
+
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No recruitment data available to export.'),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Generating Excel file...')),
+    );
+
+    final exported = await ExcelHelper.exportRecruitmentToExcel(records);
+    if (!mounted) return;
+    if (!exported) {
+      UIHelper.showError(context, 'Failed to generate Excel file.');
+    }
+  }
+
+  bool _matchesStatus(String rawStatus, String filter) {
+    if (filter == 'All') return true;
+    final s = rawStatus.trim().toLowerCase();
+    final f = filter.trim().toLowerCase();
+    if (f == 'terminated') {
+      return s == 'suspended' || s == 'inactive' || s == 'terminated';
+    }
+    return s == f;
   }
 
   @override
@@ -58,6 +102,10 @@ class _AdminRecruitmentDashboardScreenState
       );
     } else {
       final data = provider.dashboardData!;
+      final filteredApplications = data.recentApplications
+          .where((applicant) => _matchesStatus(applicant.status, selectedStatus))
+          .toList();
+
       body = RefreshIndicator(
         onRefresh: () => provider.fetchDashboard(),
         child: SingleChildScrollView(
@@ -82,6 +130,7 @@ class _AdminRecruitmentDashboardScreenState
                     primaryBlue,
                     cardColor,
                     isDark,
+                    filterValue: 'All',
                   ),
                   _buildStatCard(
                     'ACTIVE',
@@ -91,6 +140,7 @@ class _AdminRecruitmentDashboardScreenState
                     Colors.green,
                     cardColor,
                     isDark,
+                    filterValue: 'Active',
                   ),
                   _buildStatCard(
                     'PENDING',
@@ -100,6 +150,7 @@ class _AdminRecruitmentDashboardScreenState
                     Colors.orange,
                     cardColor,
                     isDark,
+                    filterValue: 'Pending',
                   ),
                   _buildStatCard(
                     'REVIEWING',
@@ -109,6 +160,7 @@ class _AdminRecruitmentDashboardScreenState
                     Colors.blue,
                     cardColor,
                     isDark,
+                    filterValue: 'Reviewing',
                   ),
                   _buildStatCard(
                     'TERMINATED',
@@ -118,6 +170,7 @@ class _AdminRecruitmentDashboardScreenState
                     Colors.red,
                     cardColor,
                     isDark,
+                    filterValue: 'Terminated',
                   ),
                 ],
               ),
@@ -125,12 +178,14 @@ class _AdminRecruitmentDashboardScreenState
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Recent Applications',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
+                  Expanded(
+                    child: Text(
+                      'Applications (${filteredApplications.length})',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
                     ),
                   ),
                   GestureDetector(
@@ -174,12 +229,14 @@ class _AdminRecruitmentDashboardScreenState
                 ],
               ),
               const SizedBox(height: 16),
-              if (data.recentApplications.isEmpty)
+              if (filteredApplications.isEmpty)
                 Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),
                     child: Text(
-                      "No recent applications found",
+                      selectedStatus == 'All'
+                          ? "No applications found"
+                          : "No ${selectedStatus.toLowerCase()} advisors found",
                       style: GoogleFonts.montserrat(
                         color: secondaryTextColor,
                         fontSize: 14,
@@ -188,172 +245,174 @@ class _AdminRecruitmentDashboardScreenState
                   ),
                 )
               else
-                ...data.recentApplications
-                    .where((applicant) {
-                      if (selectedStatus == 'All') return true;
-                      return applicant.status.toLowerCase() ==
-                          (selectedStatus.toLowerCase() == 'terminated'
-                              ? 'suspended'
-                              : selectedStatus.toLowerCase());
-                    })
-                    .map((applicant) {
-                      bool isActive =
-                          applicant.status.toLowerCase() == 'active';
-                      bool isReviewing =
-                          applicant.status.toLowerCase() == 'reviewing';
-                      Color statusColor = isActive
-                          ? Colors.green
-                          : isReviewing
-                              ? Colors.blue
+                ...filteredApplications.map((applicant) {
+                  final statusLower = applicant.status.trim().toLowerCase();
+                  final bool isActive = statusLower == 'active';
+                  final bool isReviewing = statusLower == 'reviewing';
+                  final bool isTerminated = statusLower == 'suspended' ||
+                      statusLower == 'inactive' ||
+                      statusLower == 'terminated';
+                  final Color statusColor = isActive
+                      ? Colors.green
+                      : isReviewing
+                          ? Colors.blue
+                          : isTerminated
+                              ? Colors.red
                               : Colors.orange;
+                  final String displayStatus =
+                      isTerminated ? 'Terminated' : applicant.status;
 
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  AdvisorProfileScreen(advisorId: applicant.id),
-                            ),
-                          );
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.getBorderColor(context),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: isDark
-                                    ? Colors.black.withOpacity(0.2)
-                                    : Colors.black.withOpacity(0.02),
-                                blurRadius: 5,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                  return GestureDetector(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              AdvisorProfileScreen(advisorId: applicant.id),
+                        ),
+                      );
+                      if (context.mounted) {
+                        context.read<AdminRecruitmentProvider>().fetchDashboard();
+                      }
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.getBorderColor(context),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: isDark
+                                ? Colors.black.withOpacity(0.2)
+                                : Colors.black.withOpacity(0.02),
+                            blurRadius: 5,
+                            offset: const Offset(0, 2),
                           ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 22,
-                                backgroundColor: primaryBlue.withOpacity(0.1),
-                                child: Text(
-                                  applicant.initials,
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 22,
+                            backgroundColor: primaryBlue.withOpacity(0.1),
+                            child: Text(
+                              applicant.initials,
+                              style: GoogleFonts.montserrat(
+                                fontWeight: FontWeight.bold,
+                                color: primaryBlue,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  applicant.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.montserrat(
                                     fontWeight: FontWeight.bold,
-                                    color: primaryBlue,
                                     fontSize: 14,
+                                    color: textColor,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                const SizedBox(height: 4),
+                                Text(
+                                  applicant.designation,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.montserrat(
+                                    fontSize: 12,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.color
+                                        ?.withOpacity(0.7),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
                                   children: [
+                                    Icon(
+                                      Icons.phone,
+                                      size: 10,
+                                      color: secondaryTextColor,
+                                    ),
+                                    const SizedBox(width: 4),
                                     Text(
-                                      applicant.name,
+                                      applicant.phone,
                                       style: GoogleFonts.montserrat(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                        color: textColor,
+                                        fontSize: 10,
+                                        color: secondaryTextColor,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      applicant.designation,
-                                      style: GoogleFonts.montserrat(
-                                        fontSize: 12,
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.color
-                                            ?.withOpacity(0.7),
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                    const SizedBox(width: 12),
+                                    Icon(
+                                      Icons.email,
+                                      size: 10,
+                                      color: secondaryTextColor,
                                     ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.phone,
-                                          size: 10,
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        applicant.email,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.montserrat(
+                                          fontSize: 10,
                                           color: secondaryTextColor,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          applicant.phone,
-                                          style: GoogleFonts.montserrat(
-                                            fontSize: 10,
-                                            color: secondaryTextColor,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Icon(
-                                          Icons.email,
-                                          size: 10,
-                                          color: secondaryTextColor,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            applicant.email,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.montserrat(
-                                              fontSize: 10,
-                                              color: secondaryTextColor,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ],
                                 ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withOpacity(0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  displayStatus,
+                                  style: GoogleFonts.montserrat(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: statusColor,
+                                  ),
+                                ),
                               ),
-                              const SizedBox(width: 12),
-                              Column(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: statusColor.withOpacity(0.1),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      applicant.status.toLowerCase() ==
-                                              'suspended'
-                                          ? "Terminated"
-                                          : applicant.status,
-                                      style: GoogleFonts.montserrat(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: statusColor,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    applicant.joinedDate,
-                                    style: GoogleFonts.montserrat(
-                                      fontSize: 9,
-                                      color: secondaryTextColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(height: 6),
+                              Text(
+                                applicant.joinedDate,
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 9,
+                                  color: secondaryTextColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    }),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
               const SizedBox(height: 80),
             ],
           ),
@@ -375,9 +434,33 @@ class _AdminRecruitmentDashboardScreenState
             fontWeight: FontWeight.bold,
           ),
         ),
+        actions: [
+          provider.isExporting
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.download, color: Colors.white),
+                  tooltip: 'Export Recruitment Data',
+                  onPressed: _exportRecruitmentData,
+                ),
+        ],
       ),
       floatingActionButton: IconButton(
-        onPressed: () => Navigator.pushNamed(context, '/advisor_registration'),
+        onPressed: () async {
+          await Navigator.pushNamed(context, '/advisor_registration');
+          if (context.mounted) {
+            context.read<AdminRecruitmentProvider>().fetchDashboard();
+          }
+        },
         icon: Container(
           height: 50,
           width: 50,
@@ -406,63 +489,73 @@ class _AdminRecruitmentDashboardScreenState
     IconData icon,
     Color iconColor,
     Color cardColor,
-    bool isDark,
-  ) {
+    bool isDark, {
+    required String filterValue,
+  }) {
     final secondaryTextColor = Theme.of(context).textTheme.bodySmall?.color;
+    final bool isSelected = selectedStatus == filterValue;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.getBorderColor(context)),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withOpacity(0.2)
-                : Colors.blue.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return GestureDetector(
+      onTap: () => setState(() => selectedStatus = filterValue),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected
+                ? iconColor
+                : AppColors.getBorderColor(context),
+            width: isSelected ? 1.8 : 1.0,
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: iconColor),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                style: GoogleFonts.montserrat(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: secondaryTextColor,
-                  letterSpacing: 0.5,
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withOpacity(0.2)
+                  : Colors.blue.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: iconColor),
+                const SizedBox(width: 6),
+                Text(
+                  title,
+                  style: GoogleFonts.montserrat(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: secondaryTextColor,
+                    letterSpacing: 0.5,
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              count,
+              style: GoogleFonts.montserrat(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.titleLarge?.color,
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            count,
-            style: GoogleFonts.montserrat(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).textTheme.titleLarge?.color,
             ),
-          ),
-          Text(
-            subtitle,
-            style: GoogleFonts.montserrat(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: secondaryTextColor,
+            Text(
+              subtitle,
+              style: GoogleFonts.montserrat(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: secondaryTextColor,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

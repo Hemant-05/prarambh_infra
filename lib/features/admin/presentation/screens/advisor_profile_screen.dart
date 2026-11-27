@@ -6,12 +6,14 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/widgets/full_screen_image_viewer.dart';
 import '../../../../core/widgets/profile_image.dart';
+import 'package:prarambh_infra/core/utils/excel_helper.dart';
 import 'package:prarambh_infra/core/utils/ui_helper.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/admin_team_provider.dart';
 import '../widgets/share_profile_sheet.dart';
 import '../../data/models/team_models.dart';
 import '../providers/admin_advisor_provider.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 const String _baseUrl = 'https://workiees.com/';
 
@@ -72,6 +74,41 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => ShareProfileSheet(profile: p),
     );
+  }
+
+  Future<void> _exportAdvisorIncome(BrokerProfileModel p) async {
+    final teamProvider = context.read<AdminTeamProvider>();
+    if (teamProvider.isExportingIncome) return;
+
+    final records = await teamProvider.fetchExportAdvisorIncomeData(
+      advisorCode: p.advisorCode,
+    );
+    if (!mounted) return;
+
+    if (records == null) {
+      UIHelper.showError(
+        context,
+        teamProvider.exportError ?? 'Failed to export advisor income data',
+      );
+      return;
+    }
+
+    if (records.isEmpty) {
+      UIHelper.showError(
+        context,
+        'No income records found for ${p.advisorCode}',
+      );
+      return;
+    }
+
+    final shared = await ExcelHelper.exportAdvisorIncomeToExcel(
+      records,
+      advisorCode: p.advisorCode,
+    );
+    if (!mounted) return;
+    if (!shared) {
+      UIHelper.showError(context, 'Failed to share advisor income Excel file');
+    }
   }
 
   @override
@@ -287,7 +324,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                     _infoRow(
                       Icons.percent,
                       'Commission Slab',
-                      '${double.tryParse(p.slab)!.toStringAsFixed(0)} ₹',
+                      PipHelper.formatPip(double.tryParse(p.slab) ?? 0),
                       primaryBlue,
                     ),
                     _divider(),
@@ -671,10 +708,55 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
 
                   // ── Business Performance ───────────────────────────────
                   _card(cardColor, [
-                    _sectionTitle(
-                      Icons.trending_up,
-                      'Business Performance',
-                      primaryBlue,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: _sectionTitle(
+                            Icons.trending_up,
+                            'Business Performance',
+                            primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: provider.isExportingIncome
+                              ? null
+                              : () => _exportAdvisorIncome(p),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: primaryBlue,
+                            side: BorderSide(
+                              color: primaryBlue.withValues(alpha: 0.4),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          icon: provider.isExportingIncome
+                              ? SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: primaryBlue,
+                                  ),
+                                )
+                              : const Icon(Icons.download_outlined, size: 16),
+                          label: Text(
+                            provider.isExportingIncome ? 'Exporting...' : 'Export',
+                            style: GoogleFonts.montserrat(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -682,7 +764,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                         Expanded(
                           child: _perfBox(
                             'PERSONAL SALES',
-                            '₹${p.personalSales.toStringAsFixed(0)}',
+                            PipHelper.formatPip(p.personalSales),
                             Icons.person_outline,
                             primaryBlue,
                           ),
@@ -691,7 +773,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                         Expanded(
                           child: _perfBox(
                             'TEAM SALES',
-                            '₹${p.teamSales.toStringAsFixed(0)}',
+                            PipHelper.formatPip(p.teamSales),
                             Icons.people_outline,
                             Colors.indigo,
                           ),
@@ -880,7 +962,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                       _divider(),
                     ],
                     if (p.docPanCardBack != null) ...[
-                      _docRow('PAN Card (Back)', p.docPanCardBack!),
+                      _docRow('Bank Passbook', p.docPanCardBack!),
                       if (p.otherFiles.isNotEmpty) _divider(),
                     ],
                     if (p.otherFiles.isEmpty &&
@@ -1007,7 +1089,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                                               CrossAxisAlignment.end,
                                           children: [
                                             Text(
-                                              '₹${c.selling}',
+                                              PipHelper.formatPip(double.tryParse(c.selling.toString()) ?? 0),
                                               style: GoogleFonts.montserrat(
                                                 fontWeight: FontWeight.bold,
                                                 color: primaryBlue,
@@ -1064,7 +1146,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                                           ),
                                         ),
                                         Text(
-                                          '₹${inst['amount'] ?? '0'}',
+                                          PipHelper.formatPip(double.tryParse(inst['amount']?.toString() ?? '0') ?? 0),
                                           style: GoogleFonts.montserrat(
                                             color: primaryBlue,
                                             fontWeight: FontWeight.bold,
@@ -1268,14 +1350,18 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
   );
 
   Widget _sectionTitle(IconData icon, String title, Color color) => Row(
+    mainAxisSize: MainAxisSize.min,
     children: [
       Icon(icon, color: color, size: 20),
       const SizedBox(width: 8),
-      Text(
-        title,
-        style: GoogleFonts.montserrat(
-          fontWeight: FontWeight.bold,
-          fontSize: 15,
+      Flexible(
+        child: Text(
+          title,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.montserrat(
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+          ),
         ),
       ),
     ],

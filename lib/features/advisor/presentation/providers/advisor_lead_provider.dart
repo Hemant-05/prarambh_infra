@@ -58,6 +58,12 @@ class AdvisorLeadProvider extends ChangeNotifier {
       Map<String, dynamic> data = {"stage": newStage};
       if (extraData != null) data.addAll(extraData);
 
+      final s = newStage.toLowerCase();
+      if (s == 'booking' || s == 'pending_verification' || s == 'completed' || (extraData != null && extraData['is_priority'] == 0)) {
+        data['is_priority'] = 0;
+        repository.removeLeadFromPriority(leadId).catchError((_) => false);
+      }
+
       final success = await repository.updateLead(leadId, data);
       await fetchLeads(advisorCode: advisorCode);
       return success;
@@ -66,6 +72,18 @@ class AdvisorLeadProvider extends ChangeNotifier {
       return false;
     } finally {
       _isSaving = false; notifyListeners();
+    }
+  }
+
+  Future<bool> removeLeadFromPriority(String leadId, {String? advisorCode}) async {
+    try {
+      final success = await repository.removeLeadFromPriority(leadId);
+      if (advisorCode != null && advisorCode.isNotEmpty) {
+        await fetchLeads(advisorCode: advisorCode);
+      }
+      return success;
+    } catch (_) {
+      return false;
     }
   }
 

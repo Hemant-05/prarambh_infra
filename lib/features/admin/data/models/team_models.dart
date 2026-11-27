@@ -10,33 +10,44 @@ class AdvisorNode {
   final List<AdvisorNode> children;
 
   AdvisorNode({
-    required this.id, required this.name, required this.role,
-    required this.code, required this.avatarUrl, required this.createdAt,
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.code,
+    required this.avatarUrl,
+    required this.createdAt,
     this.children = const [],
   });
 
   factory AdvisorNode.fromJson(Map<String, dynamic> json) {
-    var childrenList = json['children'] ?? json['team_members'];
-    String rawAvatar = json['avatar_url'] ?? json['profile_photo'] ?? '';
+    final rawChildren = json['children'] ?? json['team_members'];
+    final childrenList = rawChildren is List ? rawChildren : const <dynamic>[];
+    final rawAvatar = (json['avatar_url'] ?? json['profile_photo'] ?? '')
+        .toString();
     const String imageBaseUrl = "https://workiees.com/";
 
     String avatarUrl = rawAvatar.isEmpty
         ? ''
         : (rawAvatar.startsWith('http')
-            ? rawAvatar
-            : imageBaseUrl + (rawAvatar.startsWith('/') ? rawAvatar.substring(1) : rawAvatar));
+              ? rawAvatar
+              : imageBaseUrl +
+                    (rawAvatar.startsWith('/')
+                        ? rawAvatar.substring(1)
+                        : rawAvatar));
 
     return AdvisorNode(
       id: json['id']?.toString() ?? '',
-      name: json['name'] ?? json['full_name'] ?? '',
-      role: json['role'] ?? json['designation'] ?? '',
-      code: json['code'] ?? json['Advisor_code'] ?? '',
+      name: (json['name'] ?? json['full_name'] ?? '').toString().trim(),
+      role: (json['role'] ?? json['designation'] ?? '').toString(),
+      code: (json['code'] ?? json['Advisor_code'] ?? '').toString(),
       avatarUrl: avatarUrl,
       createdAt: json['created_at']?.toString().split(' ')[0] ?? '',
-      children: (childrenList as List<dynamic>?)
-              ?.map((e) => AdvisorNode.fromJson(e))
-              .toList() ??
-          [],
+      children: childrenList
+          .whereType<Map>()
+          .map(
+            (entry) => AdvisorNode.fromJson(Map<String, dynamic>.from(entry)),
+          )
+          .toList(),
     );
   }
 }
@@ -51,23 +62,29 @@ class TeamMemberModel {
   final String? profilePhoto;
 
   TeamMemberModel({
-    required this.id, required this.advisorCode,
-    required this.fullName, required this.designation,
+    required this.id,
+    required this.advisorCode,
+    required this.fullName,
+    required this.designation,
     this.profilePhoto,
   });
 
-  factory TeamMemberModel.fromJson(Map<String, dynamic> json) => TeamMemberModel(
-    id: json['id']?.toString() ?? '',
-    advisorCode: json['Advisor_code'] ?? '',
-    fullName: json['full_name'] ?? '',
-    designation: json['designation'] ?? '',
-    profilePhoto: json['profile_photo'],
-  );
+  factory TeamMemberModel.fromJson(Map<String, dynamic> json) =>
+      TeamMemberModel(
+        id: json['id']?.toString() ?? '',
+        advisorCode: json['Advisor_code'] ?? '',
+        fullName: json['full_name'] ?? '',
+        designation: json['designation'] ?? '',
+        profilePhoto: json['profile_photo'],
+      );
 
   String get initials {
     String trimmed = fullName.trim();
     if (trimmed.isEmpty) return '?';
-    List<String> parts = trimmed.split(' ').where((s) => s.trim().isNotEmpty).toList();
+    List<String> parts = trimmed
+        .split(' ')
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
     if (parts.length > 1) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     return parts[0][0].toUpperCase();
   }
@@ -77,12 +94,17 @@ class DocumentFileModel {
   final String name;
   final String category;
   final String filePath;
-  DocumentFileModel({required this.name, required this.category, required this.filePath});
-  factory DocumentFileModel.fromJson(Map<String, dynamic> json) => DocumentFileModel(
-    name: json['name'] ?? '',
-    category: json['category'] ?? '',
-    filePath: json['file_path'] ?? '',
-  );
+  DocumentFileModel({
+    required this.name,
+    required this.category,
+    required this.filePath,
+  });
+  factory DocumentFileModel.fromJson(Map<String, dynamic> json) =>
+      DocumentFileModel(
+        name: json['name'] ?? '',
+        category: json['category'] ?? '',
+        filePath: json['file_path'] ?? '',
+      );
 }
 
 class ContestModel {
@@ -92,7 +114,14 @@ class ContestModel {
   final String endDate;
   final String selling;
   final int units;
-  ContestModel({required this.title, required this.rewardName, this.rewardImage, required this.endDate, required this.selling, required this.units});
+  ContestModel({
+    required this.title,
+    required this.rewardName,
+    this.rewardImage,
+    required this.endDate,
+    required this.selling,
+    required this.units,
+  });
   factory ContestModel.fromJson(Map<String, dynamic> json) => ContestModel(
     title: json['title'] ?? '',
     rewardName: json['reward_name'] ?? '',
@@ -107,14 +136,15 @@ class AttendanceEntryModel {
   final String date;
   final String status;
   AttendanceEntryModel({required this.date, required this.status});
-  factory AttendanceEntryModel.fromJson(Map<String, dynamic> json) => AttendanceEntryModel(
-    date: json['date'] ?? '',
-    status: json['status'] ?? 'Absent',
-  );
+  factory AttendanceEntryModel.fromJson(Map<String, dynamic> json) =>
+      AttendanceEntryModel(
+        date: json['date'] ?? '',
+        status: json['status'] ?? 'Absent',
+      );
 }
 
 class BrokerProfileModel {
-  // Advisor Details 
+  // Advisor Details
   final String id;
   final String advisorCode;
   final String name;
@@ -171,7 +201,7 @@ class BrokerProfileModel {
   // Sales Pipeline
   final Map<String, int> salesPipeline;
 
-  // Business Performance  
+  // Business Performance
   final double personalSales;
   final double teamSales;
 
@@ -195,30 +225,72 @@ class BrokerProfileModel {
   final List<dynamic> upcomingInstallments;
 
   BrokerProfileModel({
-    required this.id, required this.advisorCode, required this.name,
-    required this.email, required this.phone, required this.designation,
-    required this.fatherName, required this.dateOfBirth, required this.gender,
-    required this.nomineeName, required this.nomineePhone, required this.relationship,
+    required this.id,
+    required this.advisorCode,
+    required this.name,
+    required this.email,
+    required this.phone,
+    required this.designation,
+    required this.fatherName,
+    required this.dateOfBirth,
+    required this.gender,
+    required this.nomineeName,
+    required this.nomineePhone,
+    required this.relationship,
     required this.occupation,
-    this.addressCardFrontPhoto, this.addressCardBackPhoto, this.panCardPhoto,
-    this.panCardBackPhoto, this.profilePhoto,
-    required this.aadhaarNumber, required this.panNumber, required this.bankName,
-    required this.accountNumber, required this.ifscCode, required this.address,
-    required this.city, required this.state, required this.pincode,
-    required this.slab, required this.status, required this.advisorType,
-    this.leaderId, this.leaderCode, this.leaderName, this.leaderDesignation,
-    required this.applicationNumber, required this.maritalStatus, required this.branchCode,
-    required this.branchLocation, required this.headOffice, required this.primaryProfession,
-    required this.qualification, required this.nationality, required this.referencePersons, required this.refName,
-    required this.refAddress, required this.refRelationship, required this.refContact,
-    required this.createdAt, required this.updatedAt,
-    required this.myTeam, required this.salesPipeline,
-    required this.personalSales, required this.teamSales,
-    required this.attendanceTracker, required this.teamAttendanceTotal,
-    required this.teamAttendancePresent, required this.teamAttendanceAbsent,
-    this.docAddressCardFront, this.docAddressCardBack, this.docPanCard,
-    this.docPanCardBack, this.docProfile, required this.otherFiles,
-    required this.achievements, required this.contests, required this.upcomingInstallments,
+    this.addressCardFrontPhoto,
+    this.addressCardBackPhoto,
+    this.panCardPhoto,
+    this.panCardBackPhoto,
+    this.profilePhoto,
+    required this.aadhaarNumber,
+    required this.panNumber,
+    required this.bankName,
+    required this.accountNumber,
+    required this.ifscCode,
+    required this.address,
+    required this.city,
+    required this.state,
+    required this.pincode,
+    required this.slab,
+    required this.status,
+    required this.advisorType,
+    this.leaderId,
+    this.leaderCode,
+    this.leaderName,
+    this.leaderDesignation,
+    required this.applicationNumber,
+    required this.maritalStatus,
+    required this.branchCode,
+    required this.branchLocation,
+    required this.headOffice,
+    required this.primaryProfession,
+    required this.qualification,
+    required this.nationality,
+    required this.referencePersons,
+    required this.refName,
+    required this.refAddress,
+    required this.refRelationship,
+    required this.refContact,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.myTeam,
+    required this.salesPipeline,
+    required this.personalSales,
+    required this.teamSales,
+    required this.attendanceTracker,
+    required this.teamAttendanceTotal,
+    required this.teamAttendancePresent,
+    required this.teamAttendanceAbsent,
+    this.docAddressCardFront,
+    this.docAddressCardBack,
+    this.docPanCard,
+    this.docPanCardBack,
+    this.docProfile,
+    required this.otherFiles,
+    required this.achievements,
+    required this.contests,
+    required this.upcomingInstallments,
   });
 
   factory BrokerProfileModel.fromJson(Map<String, dynamic> json) {
@@ -228,7 +300,8 @@ class BrokerProfileModel {
     final pipelineRaw = json['sales_pipeline'] as Map<String, dynamic>? ?? {};
     final perfRaw = json['business_performance'] as Map<String, dynamic>? ?? {};
     final attendanceRaw = json['attendance_tracker'] as List<dynamic>? ?? [];
-    final todayTeam = json['today_team_attendance'] as Map<String, dynamic>? ?? {};
+    final todayTeam =
+        json['today_team_attendance'] as Map<String, dynamic>? ?? {};
     final otherFilesRaw = (docs['other_files'] as List<dynamic>?) ?? [];
     final contestsRaw = json['contests'] as List<dynamic>? ?? [];
 
@@ -304,26 +377,67 @@ class BrokerProfileModel {
       leaderCode: ad['leader_code'],
       leaderName: ad['leader_name'],
       leaderDesignation: ad['leader_designation'],
-      applicationNumber: ad['application_number']?.toString() ?? ad['Application_number']?.toString() ?? 'N/A',
-      maritalStatus: ad['marital_status']?.toString() ?? ad['Marital_status']?.toString() ?? 'N/A',
-      branchCode: ad['branch_code']?.toString() ?? ad['Branch_code']?.toString() ?? 'N/A',
-      branchLocation: ad['branch_location']?.toString() ?? ad['Branch_location']?.toString() ?? 'N/A',
-      headOffice: ad['head_office']?.toString() ?? ad['Head_office']?.toString() ?? 'N/A',
-      primaryProfession: ad['primary_profession']?.toString() ?? ad['Primary_profession']?.toString() ?? 'N/A',
-      qualification: ad['qualification']?.toString() ?? ad['Qualification']?.toString() ?? 'N/A',
+      applicationNumber:
+          ad['application_number']?.toString() ??
+          ad['Application_number']?.toString() ??
+          'N/A',
+      maritalStatus:
+          ad['marital_status']?.toString() ??
+          ad['Marital_status']?.toString() ??
+          'N/A',
+      branchCode:
+          ad['branch_code']?.toString() ??
+          ad['Branch_code']?.toString() ??
+          'N/A',
+      branchLocation:
+          ad['branch_location']?.toString() ??
+          ad['Branch_location']?.toString() ??
+          'N/A',
+      headOffice:
+          ad['head_office']?.toString() ??
+          ad['Head_office']?.toString() ??
+          'N/A',
+      primaryProfession:
+          ad['primary_profession']?.toString() ??
+          ad['Primary_profession']?.toString() ??
+          'N/A',
+      qualification:
+          ad['qualification']?.toString() ??
+          ad['Qualification']?.toString() ??
+          'N/A',
       nationality: ad['nationality']?.toString() ?? 'Indian',
       referencePersons: refPersons,
-      refName: refMap['name']?.toString() ?? (refPersons.isNotEmpty ? refPersons[0]['name'] ?? 'N/A' : 'N/A'),
-      refAddress: refMap['address']?.toString() ?? (refPersons.isNotEmpty ? refPersons[0]['address'] ?? 'N/A' : 'N/A'),
-      refRelationship: refMap['relationship']?.toString() ?? (refPersons.isNotEmpty ? refPersons[0]['relationship'] ?? 'N/A' : 'N/A'),
-      refContact: (refMap['phone'] ?? refMap['contact_number'])?.toString() ?? (refPersons.isNotEmpty ? refPersons[0]['contact_number'] ?? 'N/A' : 'N/A'),
+      refName:
+          refMap['name']?.toString() ??
+          (refPersons.isNotEmpty ? refPersons[0]['name'] ?? 'N/A' : 'N/A'),
+      refAddress:
+          refMap['address']?.toString() ??
+          (refPersons.isNotEmpty ? refPersons[0]['address'] ?? 'N/A' : 'N/A'),
+      refRelationship:
+          refMap['relationship']?.toString() ??
+          (refPersons.isNotEmpty
+              ? refPersons[0]['relationship'] ?? 'N/A'
+              : 'N/A'),
+      refContact:
+          (refMap['phone'] ?? refMap['contact_number'])?.toString() ??
+          (refPersons.isNotEmpty
+              ? refPersons[0]['contact_number'] ?? 'N/A'
+              : 'N/A'),
       createdAt: ad['created_at'] ?? '',
       updatedAt: ad['updated_at'] ?? '',
       myTeam: myTeamRaw.map((e) => TeamMemberModel.fromJson(e)).toList(),
-      salesPipeline: pipelineRaw.map((k, v) => MapEntry(k, v is int ? v : (v as num).toInt())),
-      personalSales: (perfRaw['personal_sales'] is num) ? (perfRaw['personal_sales'] as num).toDouble() : 0.0,
-      teamSales: (perfRaw['team_sales'] is num) ? (perfRaw['team_sales'] as num).toDouble() : 0.0,
-      attendanceTracker: attendanceRaw.map((e) => AttendanceEntryModel.fromJson(e)).toList(),
+      salesPipeline: pipelineRaw.map(
+        (k, v) => MapEntry(k, v is int ? v : (v as num).toInt()),
+      ),
+      personalSales: (perfRaw['personal_sales'] is num)
+          ? (perfRaw['personal_sales'] as num).toDouble()
+          : 0.0,
+      teamSales: (perfRaw['team_sales'] is num)
+          ? (perfRaw['team_sales'] as num).toDouble()
+          : 0.0,
+      attendanceTracker: attendanceRaw
+          .map((e) => AttendanceEntryModel.fromJson(e))
+          .toList(),
       teamAttendanceTotal: todayTeam['total'] ?? 0,
       teamAttendancePresent: todayTeam['present'] ?? 0,
       teamAttendanceAbsent: todayTeam['absent'] ?? 0,
@@ -332,17 +446,23 @@ class BrokerProfileModel {
       docPanCard: docs['pancard'],
       docPanCardBack: docs['pancard_back'],
       docProfile: docs['profile_photo'],
-      otherFiles: otherFilesRaw.map((e) => DocumentFileModel.fromJson(e)).toList(),
+      otherFiles: otherFilesRaw
+          .map((e) => DocumentFileModel.fromJson(e))
+          .toList(),
       achievements: json['achievements'] as List<dynamic>? ?? [],
       contests: contestsRaw.map((e) => ContestModel.fromJson(e)).toList(),
-      upcomingInstallments: json['upcoming_installments'] as List<dynamic>? ?? [],
+      upcomingInstallments:
+          json['upcoming_installments'] as List<dynamic>? ?? [],
     );
   }
 
   String get initials {
     String trimmed = name.trim();
     if (trimmed.isEmpty) return '?';
-    List<String> parts = trimmed.split(' ').where((s) => s.trim().isNotEmpty).toList();
+    List<String> parts = trimmed
+        .split(' ')
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
     if (parts.length > 1) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     return parts[0][0].toUpperCase();
   }

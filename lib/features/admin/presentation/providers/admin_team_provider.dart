@@ -10,18 +10,18 @@ class AdminTeamProvider extends ChangeNotifier with ErrorHandlerMixin {
 
   AdvisorNode? _teamTree; // Strongly typed mapped model
   BrokerProfileModel? _selectedProfile;
-  List<dynamic> _allAdvisors = [];
+  bool _isExportingIncome = false;
+  String? _exportError;
 
   AdvisorNode? get teamTree => _teamTree;
   BrokerProfileModel? get selectedProfile => _selectedProfile;
-  List<dynamic> get allAdvisors => _allAdvisors;
+  bool get isExportingIncome => _isExportingIncome;
+  String? get exportError => _exportError;
 
   Future<void> fetchTeam() async {
     setLoading(true);
     setError(null);
     try {
-      _allAdvisors = await repository.getAllAdvisors();
-
       final dataResponse = await repository.getTeamHierarchy();
       if (dataResponse is List) {
         // Map the array into a structured Root Node containing the entire network
@@ -79,11 +79,19 @@ class AdminTeamProvider extends ChangeNotifier with ErrorHandlerMixin {
     }
   }
 
-  Future<bool> updateAdvisorStatus(String advisorId, String status, String reason) async {
+  Future<bool> updateAdvisorStatus(
+    String advisorId,
+    String status,
+    String reason,
+  ) async {
     setLoading(true);
     setError(null);
     try {
-      final success = await repository.updateAdvisorStatus(advisorId, status, reason);
+      final success = await repository.updateAdvisorStatus(
+        advisorId,
+        status,
+        reason,
+      );
       if (success && _selectedProfile != null) {
         // Re-fetch to get updated data
         await fetchProfile(advisorId);
@@ -102,7 +110,10 @@ class AdminTeamProvider extends ChangeNotifier with ErrorHandlerMixin {
     setLoading(true);
     setError(null);
     try {
-      final success = await repository.updateAdvisorType(advisorId, advisorType);
+      final success = await repository.updateAdvisorType(
+        advisorId,
+        advisorType,
+      );
       if (success) {
         // Re-fetch to get updated data
         await fetchProfile(advisorId);
@@ -114,6 +125,28 @@ class AdminTeamProvider extends ChangeNotifier with ErrorHandlerMixin {
       setError(UIHelper.summarizeError(e.toString()));
       setLoading(false);
       return false;
+    }
+  }
+
+  Future<List<dynamic>?> fetchExportAdvisorIncomeData({
+    String? advisorCode,
+  }) async {
+    _isExportingIncome = true;
+    _exportError = null;
+    notifyListeners();
+
+    try {
+      final records = await repository.exportAdvisorIncomeData(
+        advisorCode: advisorCode,
+      );
+      _isExportingIncome = false;
+      notifyListeners();
+      return records;
+    } catch (e) {
+      _exportError = UIHelper.summarizeError(e.toString());
+      _isExportingIncome = false;
+      notifyListeners();
+      return null;
     }
   }
 }

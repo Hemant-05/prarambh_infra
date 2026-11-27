@@ -7,9 +7,13 @@ import '../../../../core/widgets/full_screen_image_viewer.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/advisor_profile_provider.dart';
 import '../../data/models/advisor_profile_model.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
+import 'advisor_edit_profile_screen.dart';
 
 class AdvisorProfileScreen extends StatefulWidget {
-  const AdvisorProfileScreen({super.key});
+  final bool isEmbedded;
+
+  const AdvisorProfileScreen({super.key, this.isEmbedded = false});
 
   @override
   State<AdvisorProfileScreen> createState() => _AdvisorProfileScreenState();
@@ -120,7 +124,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                             _buildInfoRow(
                               context,
                               "Commission Slab",
-                              "₹ ${double.tryParse(provider.profile!.slab)!.toStringAsFixed(0)}",
+                              PipHelper.formatPip(double.tryParse(provider.profile!.slab) ?? 0),
                               Icons.percent,
                               isDark,
                             ),
@@ -450,7 +454,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                             _buildDocumentRow(context, "Aadhar Card (Front)", provider.profile!.addressCardFrontPhoto, primaryBlue),
                             _buildDocumentRow(context, "Aadhar Card (Back)", provider.profile!.addressCardBackPhoto, primaryBlue),
                             _buildDocumentRow(context, "PAN Card (Front)", provider.profile!.panCardPhoto, primaryBlue),
-                            _buildDocumentRow(context, "PAN Card (Back)", provider.profile!.panCardBackPhoto, primaryBlue, isLast: true),
+                            _buildDocumentRow(context, "Bank Passbook", provider.profile!.panCardBackPhoto, primaryBlue, isLast: true),
                           ],
                         ),
                         const SizedBox(height: 40), // Bottom Padding
@@ -473,6 +477,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
     final cardColor = Theme.of(context).cardColor;
     final textColor = Theme.of(context).textTheme.bodyLarge?.color;
     final secondaryTextColor = Theme.of(context).textTheme.bodySmall?.color;
+    final double topOffset = widget.isEmbedded ? 0.0 : MediaQuery.of(context).padding.top;
 
     return SliverToBoxAdapter(
       child: Stack(
@@ -481,7 +486,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
         children: [
           // Background Gradient Curve
           Container(
-            height: 180,
+            height: 180 + topOffset,
             width: double.infinity,
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -496,20 +501,46 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
             ),
           ),
 
-          // Share Button
-          Positioned(
-            top: 10,
-            right: 10,
-            child: IconButton(
-              icon: const Icon(Icons.share, color: Colors.white),
-              onPressed: () => _shareProfile(profile),
-              tooltip: 'Share Profile',
+          // Top Action Buttons (shown only when opened standalone; embedded tab uses Dashboard AppBar)
+          if (!widget.isEmbedded) ...[
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 8,
+              left: 10,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Back',
+              ),
             ),
-          ),
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 8,
+              right: 10,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.share_outlined, color: Colors.white),
+                    onPressed: () => _shareProfile(profile),
+                    tooltip: 'Share Profile',
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.edit_note, color: Colors.white, size: 28),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdvisorEditProfileScreen(profile: profile),
+                      ),
+                    ),
+                    tooltip: 'Edit Profile',
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // Overlapping Profile Card
           Container(
-            margin: const EdgeInsets.only(top: 80, left: 20, right: 20),
+            margin: EdgeInsets.only(top: 80 + topOffset, left: 20, right: 20),
             padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
             decoration: BoxDecoration(
               color: cardColor,
@@ -626,7 +657,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
 
           // Floating Avatar
           Positioned(
-            top: 20,
+            top: 20 + topOffset,
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(

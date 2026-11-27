@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/core/utils/file_download_helper.dart';
 import 'package:prarambh_infra/features/admin/data/models/document_model.dart';
 import 'package:prarambh_infra/core/widgets/back_button.dart';
@@ -138,15 +139,14 @@ class _DocsManagementScreenState extends State<DocsManagementScreen> {
                   const SizedBox(height: 16),
                   ListTile(
                     onTap: () async {
-                      FilePickerResult? result = await FilePicker.platform
-                          .pickFiles(
-                            type: FileType.custom,
-                            allowedExtensions: ['pdf', 'jpg', 'png'],
-                          );
-                      if (result != null) {
-                        setSheetState(
-                          () => newFile = File(result.files.single.path!),
-                        );
+                      final File? picked = await ImagePickerHelper.pickImage(
+                        context: context,
+                        title: 'Replace Document',
+                        subtitle: 'Take a picture with camera or select from storage',
+                        allowPdf: true,
+                      );
+                      if (picked != null) {
+                        setSheetState(() => newFile = picked);
                       }
                     },
                     shape: RoundedRectangleBorder(

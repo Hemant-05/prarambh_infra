@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/excel_helper.dart';
 import '../../../../core/widgets/back_button.dart';
 import '../../../../core/utils/ui_helper.dart';
 import '../../data/models/meeting_model.dart';
@@ -38,6 +39,37 @@ class _MeetingManagementScreenState extends State<MeetingManagementScreen>
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  Future<void> _exportMeetingsData() async {
+    final provider = context.read<AdminAttendanceProvider>();
+    final records = await provider.fetchExportMeetingsData();
+    if (!mounted) return;
+
+    if (records == null) {
+      UIHelper.showError(
+        context,
+        provider.exportError ?? 'Failed to export meetings data.',
+      );
+      return;
+    }
+
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No meeting data available to export.')),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Generating Excel file...')),
+    );
+
+    final exported = await ExcelHelper.exportMeetingsToExcel(records);
+    if (!mounted) return;
+    if (!exported) {
+      UIHelper.showError(context, 'Failed to generate Excel file.');
+    }
   }
 
   List<MeetingModel> _filter(List<MeetingModel> all, String statusFilter) {
@@ -112,8 +144,26 @@ class _MeetingManagementScreenState extends State<MeetingManagementScreen>
           ),
         ),
         actions: [
+          provider.isExporting
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.download, color: Colors.white),
+                  tooltip: 'Export Meetings Data',
+                  onPressed: _exportMeetingsData,
+                ),
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
+            tooltip: 'Refresh Meetings',
             onPressed: () =>
                 context.read<AdminAttendanceProvider>().fetchAllMeetings(),
           ),
@@ -464,11 +514,16 @@ class _MeetingManagementScreenState extends State<MeetingManagementScreen>
                         "${_formatTime(m.time)} - ${_formatTime(m.endTime)}",
                         Colors.grey[600]!,
                       ),
-                    if (m.location.isNotEmpty)
+                    _infoChip(
+                      Icons.location_on_outlined,
+                      m.location.isNotEmpty ? m.location : 'Location Not Set',
+                      m.location.isNotEmpty ? Colors.grey[600]! : Colors.orange.shade700,
+                    ),
+                    if (m.videoUrl.isNotEmpty)
                       _infoChip(
-                        Icons.location_on_outlined,
-                        m.location,
-                        Colors.grey[600]!,
+                        Icons.videocam_outlined,
+                        'Video Available',
+                        Colors.purple,
                       ),
                   ],
                 ),

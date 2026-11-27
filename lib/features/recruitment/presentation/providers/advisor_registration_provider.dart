@@ -3,10 +3,9 @@ import 'package:dio/dio.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/core/providers/error_handler_mixin.dart';
 import 'package:prarambh_infra/features/recruitment/data/repositories/recruitment_repository.dart';
-import 'package:prarambh_infra/core/utils/ui_helper.dart';
 import 'package:prarambh_infra/features/admin/data/models/review_message_model.dart';
 import 'package:prarambh_infra/features/admin/data/models/team_models.dart';
 
@@ -197,14 +196,24 @@ class AdvisorRegistrationProvider extends ChangeNotifier with ErrorHandlerMixin 
   String? panBackPhotoUrl;
   String? profilePhotoUrl;
 
-  Future<void> pickFile(String type) async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(type: FileType.image);
-    if (result != null) {
-      File file = File(result.files.single.path!);
+  Future<void> pickFile(BuildContext context, String type) async {
+    String docTitle = 'Document';
+    if (type == 'aadhar_front') docTitle = 'Aadhaar Card (Front)';
+    if (type == 'aadhar_back') docTitle = 'Aadhaar Card (Back)';
+    if (type == 'pan') docTitle = 'PAN Card (Front)';
+    if (type == 'pan_back') docTitle = 'Bank Passbook';
+    if (type == 'profile') docTitle = 'Profile Photo';
+
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Upload $docTitle',
+      subtitle: 'Take a picture with camera or select from storage',
+    );
+    if (file != null) {
       if (type == 'aadhar_front') aadharFront = file;
       if (type == 'aadhar_back') aadharBack = file;
       if (type == 'pan') panPhoto = file;
-      if (type == 'pan_back') panBackPhoto = file; // NEW FIELD
+      if (type == 'pan_back') panBackPhoto = file;
       if (type == 'profile') profilePhoto = file;
       notifyListeners();
     }

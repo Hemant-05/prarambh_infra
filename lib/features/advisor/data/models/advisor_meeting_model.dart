@@ -63,28 +63,45 @@ class AdvisorMeetingModel {
 
     final att = json['my_attendance'];
     
-    String? parseToLocal(String? timeStr, {bool isUtc = true}) {
+    String? parseToLocal(String? timeStr) {
       if (timeStr == null || timeStr.isEmpty || timeStr == 'null') return null;
       try {
         String fullDateTimeStr = timeStr.trim();
-        if (!fullDateTimeStr.contains('-')) {
-          fullDateTimeStr = "$dateStr $fullDateTimeStr";
+        // If already formatted with AM/PM (e.g. "8:45 PM"), return directly
+        if (fullDateTimeStr.toUpperCase().contains('AM') ||
+            fullDateTimeStr.toUpperCase().contains('PM')) {
+          return fullDateTimeStr;
         }
-        if (isUtc) {
-          if (!fullDateTimeStr.endsWith('Z')) {
-            fullDateTimeStr = '${fullDateTimeStr.replaceAll(' ', 'T')}Z';
-          }
+
+        if (!fullDateTimeStr.contains('-') && !fullDateTimeStr.contains('/')) {
+          final effectiveDate = dateStr.isNotEmpty
+              ? dateStr
+              : DateTime.now().toIso8601String().split('T').first;
+          fullDateTimeStr = "$effectiveDate $fullDateTimeStr";
+        }
+        fullDateTimeStr = fullDateTimeStr.replaceAll('/', '-');
+
+        // Check if explicit timezone offset or Z is present
+        bool hasOffset = fullDateTimeStr.endsWith('Z') ||
+            RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(fullDateTimeStr);
+
+        if (hasOffset) {
           return DateTime.parse(fullDateTimeStr).toLocal().toString();
         } else {
-          return DateTime.parse(fullDateTimeStr).toString();
+          // Server stores check_in_time / check_out_time in UTC without Z
+          String isoUtc = fullDateTimeStr.replaceAll(' ', 'T');
+          if (!isoUtc.endsWith('Z')) {
+            isoUtc = '${isoUtc}Z';
+          }
+          return DateTime.parse(isoUtc).toLocal().toString();
         }
       } catch (_) {
         return timeStr;
       }
     }
 
-    String? cIn = parseToLocal((att != null ? att['check_in_time'] : json['check_in_time'])?.toString(), isUtc: false);
-    String? cOut = parseToLocal((att != null ? att['check_out_time'] : json['check_out_time'])?.toString(), isUtc: false);
+    String? cIn = parseToLocal((att != null ? att['check_in_time'] : json['check_in_time'])?.toString());
+    String? cOut = parseToLocal((att != null ? att['check_out_time'] : json['check_out_time'])?.toString());
 
     const String baseUrl = "https://workiees.com/";
     String? cInPhoto = (att != null ? att['check_in_photo'] : json['check_in_photo'])?.toString();
@@ -127,10 +144,13 @@ class AdvisorMeetingModel {
         ? rawImageUrl
         : (rawImageUrl.isNotEmpty ? baseUrl + (rawImageUrl.startsWith('/') ? rawImageUrl.substring(1) : rawImageUrl) : '');
 
+    String parsedLocation = (json['location'] ?? json['meeting_location'] ?? '')?.toString().trim() ?? '';
+    if (parsedLocation == 'null') parsedLocation = '';
+
     return AdvisorMeetingModel(
       id: json['id']?.toString() ?? '',
       title: json['title'] ?? 'Untitled Meeting',
-      location: json['location'] ?? 'HQ',
+      location: parsedLocation.isNotEmpty ? parsedLocation : 'HQ',
       meetingDate: dateStr,
       startTime: sTime,
       endTime: eTime,

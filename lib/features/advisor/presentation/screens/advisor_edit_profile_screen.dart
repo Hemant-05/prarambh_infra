@@ -1,13 +1,36 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/core/widgets/profile_image.dart';
 import '../../../../core/utils/ui_helper.dart';
 import '../providers/advisor_profile_provider.dart';
 import '../../data/models/advisor_profile_model.dart';
+import 'advisor_profile_otp_screen.dart';
+
+class _ReferenceControllers {
+  final TextEditingController name;
+  final TextEditingController contact;
+  final TextEditingController relationship;
+  final TextEditingController address;
+
+  _ReferenceControllers({
+    required this.name,
+    required this.contact,
+    required this.relationship,
+    required this.address,
+  });
+
+  void dispose() {
+    name.dispose();
+    contact.dispose();
+    relationship.dispose();
+    address.dispose();
+  }
+}
 
 class AdvisorEditProfileScreen extends StatefulWidget {
   final AdvisorProfileModel profile;
@@ -20,7 +43,7 @@ class AdvisorEditProfileScreen extends StatefulWidget {
 
 class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  
+
   // Controllers
   late TextEditingController _nameController;
   late TextEditingController _emailController;
@@ -41,7 +64,7 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
   late TextEditingController _nomineePhoneController;
   late TextEditingController _relationshipController;
 
-  // Read-only controllers for new fields
+  // Editable personal & professional controllers
   late TextEditingController _appNoController;
   late TextEditingController _maritalStatusController;
   late TextEditingController _branchCodeController;
@@ -51,46 +74,82 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
   late TextEditingController _qualController;
   late TextEditingController _natController;
 
+  final List<_ReferenceControllers> _refControllers = [];
+
   String _selectedGender = 'Male';
   File? _profileImage;
   File? _aadharFront;
   File? _aadharBack;
   File? _panPhoto;
   File? _panBackPhoto;
-  final ImagePicker _picker = ImagePicker();
+
+  String _cleanInit(String value) {
+    final v = value.trim();
+    return (v == 'N/A' || v == 'null') ? '' : v;
+  }
 
   @override
   void initState() {
     super.initState();
     final p = widget.profile;
-    _nameController = TextEditingController(text: p.fullName);
-    _emailController = TextEditingController(text: p.email);
-    _phoneController = TextEditingController(text: p.phone);
-    _fatherNameController = TextEditingController(text: p.fatherName);
-    _dobController = TextEditingController(text: p.dob);
-    _occupationController = TextEditingController(text: p.occupation);
-    _addressController = TextEditingController(text: p.address);
-    _cityController = TextEditingController(text: p.city);
-    _stateController = TextEditingController(text: p.state);
-    _pincodeController = TextEditingController(text: p.pincode);
-    _aadhaarController = TextEditingController(text: p.aadhaar);
-    _panController = TextEditingController(text: p.pan);
-    _bankNameController = TextEditingController(text: p.bankName);
-    _accNumberController = TextEditingController(text: p.accNumber);
-    _ifscController = TextEditingController(text: p.ifsc);
-    _nomineeNameController = TextEditingController(text: p.nomineeName);
-    _nomineePhoneController = TextEditingController(text: p.nomineePhone);
-    _relationshipController = TextEditingController(text: p.relationship);
-    _selectedGender = p.gender;
+    _nameController = TextEditingController(text: _cleanInit(p.fullName));
+    _emailController = TextEditingController(text: _cleanInit(p.email));
+    _phoneController = TextEditingController(text: _cleanInit(p.phone));
+    _fatherNameController = TextEditingController(text: _cleanInit(p.fatherName));
+    _dobController = TextEditingController(text: _cleanInit(p.dob));
+    _occupationController = TextEditingController(text: _cleanInit(p.occupation));
+    _addressController = TextEditingController(text: _cleanInit(p.address));
+    _cityController = TextEditingController(text: _cleanInit(p.city));
+    _stateController = TextEditingController(text: _cleanInit(p.state));
+    _pincodeController = TextEditingController(text: _cleanInit(p.pincode));
+    _aadhaarController = TextEditingController(text: _cleanInit(p.aadhaar));
+    _panController = TextEditingController(text: _cleanInit(p.pan));
+    _bankNameController = TextEditingController(text: _cleanInit(p.bankName));
+    _accNumberController = TextEditingController(text: _cleanInit(p.accNumber));
+    _ifscController = TextEditingController(text: _cleanInit(p.ifsc));
+    _nomineeNameController = TextEditingController(text: _cleanInit(p.nomineeName));
+    _nomineePhoneController = TextEditingController(text: _cleanInit(p.nomineePhone));
+    _relationshipController = TextEditingController(text: _cleanInit(p.relationship));
 
-    _appNoController = TextEditingController(text: p.applicationNumber);
-    _maritalStatusController = TextEditingController(text: p.maritalStatus);
-    _branchCodeController = TextEditingController(text: p.branchCode);
-    _branchLocController = TextEditingController(text: p.branchLocation);
-    _headOfficeController = TextEditingController(text: p.headOffice);
-    _primaryProfController = TextEditingController(text: p.primaryProfession);
-    _qualController = TextEditingController(text: p.qualification);
-    _natController = TextEditingController(text: p.nationality);
+    final g = p.gender.trim().toLowerCase();
+    if (g == 'female') {
+      _selectedGender = 'Female';
+    } else if (g == 'other') {
+      _selectedGender = 'Other';
+    } else {
+      _selectedGender = 'Male';
+    }
+
+    _appNoController = TextEditingController(text: _cleanInit(p.applicationNumber));
+    _maritalStatusController = TextEditingController(text: _cleanInit(p.maritalStatus));
+    _branchCodeController = TextEditingController(text: _cleanInit(p.branchCode));
+    _branchLocController = TextEditingController(text: _cleanInit(p.branchLocation));
+    _headOfficeController = TextEditingController(text: _cleanInit(p.headOffice));
+    _primaryProfController = TextEditingController(text: _cleanInit(p.primaryProfession));
+    _qualController = TextEditingController(text: _cleanInit(p.qualification));
+    _natController = TextEditingController(text: _cleanInit(p.nationality));
+
+    if (p.referencePersons.isNotEmpty) {
+      for (final ref in p.referencePersons) {
+        _refControllers.add(
+          _ReferenceControllers(
+            name: TextEditingController(text: _cleanInit(ref['name'] ?? '')),
+            contact: TextEditingController(text: _cleanInit(ref['contact_number'] ?? '')),
+            relationship: TextEditingController(text: _cleanInit(ref['relationship'] ?? '')),
+            address: TextEditingController(text: _cleanInit(ref['address'] ?? '')),
+          ),
+        );
+      }
+    } else {
+      _refControllers.add(
+        _ReferenceControllers(
+          name: TextEditingController(),
+          contact: TextEditingController(),
+          relationship: TextEditingController(),
+          address: TextEditingController(),
+        ),
+      );
+    }
   }
 
   @override
@@ -121,26 +180,43 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
     _primaryProfController.dispose();
     _qualController.dispose();
     _natController.dispose();
+    for (final rc in _refControllers) {
+      rc.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _pickImage() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    final File? image = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Profile Photo',
+      subtitle: 'Take a photo with camera or choose from gallery',
+    );
     if (image != null) {
       setState(() {
-        _profileImage = File(image.path);
+        _profileImage = image;
       });
     }
   }
 
   Future<void> _pickDocument(String type) async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
+    String docTitle = 'Document';
+    if (type == 'aadhar_front') docTitle = 'Aadhaar Card (Front)';
+    if (type == 'aadhar_back') docTitle = 'Aadhaar Card (Back)';
+    if (type == 'pan') docTitle = 'PAN Card (Front)';
+    if (type == 'pan_back') docTitle = 'PAN Card (Back)';
+
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Upload $docTitle',
+      subtitle: 'Take a picture with camera or select from storage',
+    );
+    if (file != null) {
       setState(() {
-        if (type == 'aadhar_front') _aadharFront = File(image.path);
-        if (type == 'aadhar_back') _aadharBack = File(image.path);
-        if (type == 'pan') _panPhoto = File(image.path);
-        if (type == 'pan_back') _panBackPhoto = File(image.path);
+        if (type == 'aadhar_front') _aadharFront = file;
+        if (type == 'aadhar_back') _aadharBack = file;
+        if (type == 'pan') _panPhoto = file;
+        if (type == 'pan_back') _panBackPhoto = file;
       });
     }
   }
@@ -159,11 +235,33 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
     }
   }
 
+  void _addReferenceField() {
+    setState(() {
+      _refControllers.add(
+        _ReferenceControllers(
+          name: TextEditingController(),
+          contact: TextEditingController(),
+          relationship: TextEditingController(),
+          address: TextEditingController(),
+        ),
+      );
+    });
+  }
+
+  void _removeReferenceField(int index) {
+    setState(() {
+      final removed = _refControllers.removeAt(index);
+      removed.dispose();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final primaryBlue = Theme.of(context).primaryColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final provider = context.watch<AdvisorProfileProvider>();
+    final hasRegisteredEmail = widget.profile.email.trim().isNotEmpty &&
+        widget.profile.email.trim() != 'N/A';
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -196,11 +294,11 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
               Stack(
                 children: [
                   ProfileImage(
-                    imageUrl: _profileImage != null 
-                        ? _profileImage!.path 
+                    imageUrl: _profileImage != null
+                        ? _profileImage!.path
                         : (widget.profile.profilePhoto.isNotEmpty ? widget.profile.profilePhoto : null),
-                    initials: widget.profile.fullName.isNotEmpty 
-                        ? widget.profile.fullName.trim().split(' ').map((l) => l.isNotEmpty ? l[0] : '').take(2).join().toUpperCase() 
+                    initials: widget.profile.fullName.isNotEmpty
+                        ? widget.profile.fullName.trim().split(' ').map((l) => l.isNotEmpty ? l[0] : '').take(2).join().toUpperCase()
                         : '?',
                     heroTag: 'edit_profile_photo',
                     radius: 50,
@@ -225,13 +323,13 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
               ),
               const SizedBox(height: 32),
 
-              // Read-only info (Quick indicator)
+              // Read-only info (Advisor ID & Leader only)
               _buildReadOnlyBanner(primaryBlue, isDark),
               const SizedBox(height: 24),
 
               // Fields grouped by section
               _buildSectionTitle("Personal Information"),
-              _buildTextField(_nameController, "Full Name", Icons.person_outline),
+              _buildTextField(_nameController, "Full Name", Icons.person_outline, isRequired: true),
               _buildTextField(_fatherNameController, "Father's Name", Icons.family_restroom),
               Row(
                 children: [
@@ -240,23 +338,30 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
                    Expanded(child: _buildGenderDropdown()),
                 ],
               ),
-               _buildTextField(_occupationController, "Occupation", Icons.work_outline),
-              _buildTextField(_maritalStatusController, "Marital Status", Icons.favorite_border, readOnly: true),
-              _buildTextField(_natController, "Nationality", Icons.flag_outlined, readOnly: true),
-              
+              _buildTextField(_occupationController, "Occupation", Icons.work_outline),
+              _buildTextField(_maritalStatusController, "Marital Status", Icons.favorite_border),
+              _buildTextField(_natController, "Nationality", Icons.flag_outlined),
+
               const SizedBox(height: 24),
               _buildSectionTitle("Professional Details"),
-              _buildTextField(_appNoController, "Application No", Icons.assignment_outlined, readOnly: true),
-              _buildTextField(_primaryProfController, "Primary Profession", Icons.work, readOnly: true),
-              _buildTextField(_qualController, "Qualification", Icons.school_outlined, readOnly: true),
-              _buildTextField(_branchCodeController, "Branch Code", Icons.account_tree_outlined, readOnly: true),
-              _buildTextField(_branchLocController, "Branch Location", Icons.location_city_outlined, readOnly: true),
-              _buildTextField(_headOfficeController, "Head Office", Icons.business_outlined, readOnly: true),
+              _buildTextField(_appNoController, "Application No", Icons.assignment_outlined),
+              _buildTextField(_primaryProfController, "Primary Profession", Icons.work),
+              _buildTextField(_qualController, "Qualification", Icons.school_outlined),
+              _buildTextField(_branchCodeController, "Branch Code", Icons.account_tree_outlined),
+              _buildTextField(_branchLocController, "Branch Location", Icons.location_city_outlined),
+              _buildTextField(_headOfficeController, "Head Office", Icons.business_outlined),
 
               const SizedBox(height: 24),
               _buildSectionTitle("Contact Details"),
-              _buildTextField(_emailController, "Email Address", Icons.email_outlined, keyboardType: TextInputType.emailAddress),
-              _buildTextField(_phoneController, "Phone Number", Icons.phone_outlined, keyboardType: TextInputType.phone),
+              _buildTextField(
+                _emailController,
+                hasRegisteredEmail ? "Registered Email (OTP sent here)" : "Email Address",
+                Icons.email_outlined,
+                keyboardType: TextInputType.emailAddress,
+                readOnly: hasRegisteredEmail,
+                isRequired: true,
+              ),
+              _buildTextField(_phoneController, "Phone Number", Icons.phone_outlined, keyboardType: TextInputType.phone, isRequired: true),
               _buildTextField(_addressController, "Full Address", Icons.home_outlined, maxLines: 2),
               Row(
                 children: [
@@ -285,11 +390,74 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
               _buildTextField(_nomineePhoneController, "Nominee Age", Icons.phone, keyboardType: TextInputType.phone),
 
               const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildSectionTitle("Reference Person"),
+                  TextButton.icon(
+                    onPressed: _addReferenceField,
+                    icon: Icon(Icons.add_circle_outline, size: 18, color: primaryBlue),
+                    label: Text(
+                      "Add Reference",
+                      style: GoogleFonts.montserrat(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primaryBlue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              ..._refControllers.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final rc = entry.value;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.getBorderColor(context)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Reference ${idx + 1}',
+                            style: GoogleFonts.montserrat(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: primaryBlue,
+                            ),
+                          ),
+                          if (_refControllers.length > 1)
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                              onPressed: () => _removeReferenceField(idx),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _buildTextField(rc.name, "Reference Name", Icons.person_outline),
+                      _buildTextField(rc.contact, "Contact Number", Icons.phone_outlined, keyboardType: TextInputType.phone),
+                      _buildTextField(rc.relationship, "Relationship", Icons.handshake_outlined),
+                      _buildTextField(rc.address, "Address", Icons.home_outlined, maxLines: 2),
+                    ],
+                  ),
+                );
+              }),
+
+              const SizedBox(height: 24),
               _buildSectionTitle("Key Documents"),
               _buildDocumentUploadBox("Aadhar Card (Front)", 'aadhar_front', _aadharFront, widget.profile.addressCardFrontPhoto, primaryBlue),
               _buildDocumentUploadBox("Aadhar Card (Back)", 'aadhar_back', _aadharBack, widget.profile.addressCardBackPhoto, primaryBlue),
               _buildDocumentUploadBox("PAN Card (Front)", 'pan', _panPhoto, widget.profile.panCardPhoto, primaryBlue),
-              _buildDocumentUploadBox("PAN Card (Back)", 'pan_back', _panBackPhoto, widget.profile.panCardBackPhoto, primaryBlue),
+              _buildDocumentUploadBox("Bank Passbook", 'pan_back', _panBackPhoto, widget.profile.panCardBackPhoto, primaryBlue),
 
               const SizedBox(height: 40),
             ],
@@ -323,6 +491,7 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
     IconData icon, {
     TextInputType keyboardType = TextInputType.text,
     bool readOnly = false,
+    bool isRequired = false,
     VoidCallback? onTap,
     int maxLines = 1,
   }) {
@@ -334,14 +503,20 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
         readOnly: readOnly,
         onTap: onTap,
         maxLines: maxLines,
-        style: GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w500),
+        style: GoogleFonts.montserrat(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: readOnly ? Colors.grey : null,
+        ),
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Icon(icon, size: 20),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
-        validator: (value) => value == null || value.isEmpty ? 'Required' : null,
+        validator: isRequired
+            ? (value) => value == null || value.trim().isEmpty ? 'Required' : null
+            : null,
       ),
     );
   }
@@ -352,7 +527,7 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: GoogleFonts.montserrat(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.bold)),
+          Text(title, style: GoogleFonts.montserrat(fontSize: 12, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           GestureDetector(
             onTap: () => _pickDocument(type),
@@ -372,8 +547,8 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    file != null 
-                        ? 'New File Attached' 
+                    file != null
+                        ? 'New File Attached'
                         : (url.isNotEmpty ? 'Document Uploaded (Tap to update)' : 'Tap to Upload'),
                     style: GoogleFonts.montserrat(
                       color: (file != null || url.isNotEmpty) ? primaryBlue : Colors.grey,
@@ -422,7 +597,7 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              "Administrative fields like Code, Type, and Lead Info are non-editable.",
+              "Advisor ID (${widget.profile.advisorCode}) and Leader details cannot be edited. An OTP will be sent to your registered email to verify changes.",
               style: GoogleFonts.montserrat(fontSize: 11, color: primaryBlue, fontWeight: FontWeight.w500),
             ),
           ),
@@ -448,55 +623,103 @@ class _AdvisorEditProfileScreenState extends State<AdvisorEditProfileScreen> {
               backgroundColor: Theme.of(context).primaryColor,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: provider.isSaving 
+            child: provider.isSaving
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : Text('Save Changes', style: GoogleFonts.montserrat(fontWeight: FontWeight.bold, color: Colors.white)),
+                : Text('Update Profile', style: GoogleFonts.montserrat(fontWeight: FontWeight.bold, color: Colors.white)),
           ),
         ),
       ),
     );
   }
 
+  String? _buildReferencePersonJson() {
+    final List<Map<String, String>> refs = [];
+    for (final rc in _refControllers) {
+      final name = rc.name.text.trim();
+      final contact = rc.contact.text.trim();
+      final rel = rc.relationship.text.trim();
+      final addr = rc.address.text.trim();
+      if (name.isNotEmpty || contact.isNotEmpty || rel.isNotEmpty || addr.isNotEmpty) {
+        refs.add({
+          'name': name,
+          'contact_number': contact,
+          'relationship': rel,
+          'address': addr,
+        });
+      }
+    }
+    if (refs.isEmpty) return null;
+    return jsonEncode(refs);
+  }
+
   Future<void> _handleUpdate() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await context.read<AdvisorProfileProvider>().updateProfile(
-      id: widget.profile.id,
-      fullName: _nameController.text,
-      email: _emailController.text,
-      phone: _phoneController.text,
-      fatherName: _fatherNameController.text,
-      dob: _dobController.text,
-      gender: _selectedGender,
-      occupation: _occupationController.text,
-      address: _addressController.text,
-      city: _cityController.text,
-      state: _stateController.text,
-      pincode: _pincodeController.text,
-      aadhaar: _aadhaarController.text,
-      pan: _panController.text,
-      bankName: _bankNameController.text,
-      accNumber: _accNumberController.text,
-      ifsc: _ifscController.text,
-      nomineeName: _nomineeNameController.text,
-      nomineePhone: _nomineePhoneController.text,
-      relationship: _relationshipController.text,
-      aadharFront: _aadharFront,
-      aadharBack: _aadharBack,
-      panPhoto: _panPhoto,
-      panBackPhoto: _panBackPhoto,
-      profilePhoto: _profileImage,
+    final registeredEmail = _emailController.text.trim();
+    final provider = context.read<AdvisorProfileProvider>();
+
+    final otpSent = await provider.requestProfileUpdateOtp(registeredEmail);
+    if (!mounted) return;
+
+    if (!otpSent) {
+      UIHelper.showError(
+        context,
+        provider.errorMessage ?? 'Failed to send OTP. Please try again.',
+      );
+      return;
+    }
+
+    UIHelper.showSuccess(
+      context,
+      provider.successMessage ?? 'OTP has been sent to your registered email.',
     );
 
-    if (success) {
-      if (mounted) {
-        UIHelper.showSuccess(context, "Profile updated successfully");
-        Navigator.pop(context);
-      }
-    } else {
-      if (mounted) {
-        UIHelper.showError(context, "Update failed. Please try again.");
-      }
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdvisorProfileOtpScreen(
+          advisorId: widget.profile.id,
+          advisorCode: widget.profile.advisorCode,
+          registeredEmail: registeredEmail,
+          fullName: _nameController.text.trim(),
+          phone: _phoneController.text.trim(),
+          fatherName: _fatherNameController.text.trim(),
+          dob: _dobController.text.trim(),
+          gender: _selectedGender,
+          occupation: _occupationController.text.trim(),
+          maritalStatus: _maritalStatusController.text.trim(),
+          nationality: _natController.text.trim(),
+          applicationNumber: _appNoController.text.trim(),
+          primaryProfession: _primaryProfController.text.trim(),
+          qualification: _qualController.text.trim(),
+          branchCode: _branchCodeController.text.trim(),
+          branchLocation: _branchLocController.text.trim(),
+          headOffice: _headOfficeController.text.trim(),
+          address: _addressController.text.trim(),
+          city: _cityController.text.trim(),
+          state: _stateController.text.trim(),
+          pincode: _pincodeController.text.trim(),
+          aadhaar: _aadhaarController.text.trim(),
+          pan: _panController.text.trim(),
+          bankName: _bankNameController.text.trim(),
+          accNumber: _accNumberController.text.trim(),
+          ifsc: _ifscController.text.trim(),
+          nomineeName: _nomineeNameController.text.trim(),
+          nomineePhone: _nomineePhoneController.text.trim(),
+          relationship: _relationshipController.text.trim(),
+          referencePerson: _buildReferencePersonJson(),
+          aadharFront: _aadharFront,
+          aadharBack: _aadharBack,
+          panPhoto: _panPhoto,
+          panBackPhoto: _panBackPhoto,
+          profilePhoto: _profileImage,
+        ),
+      ),
+    );
+
+    if (updated == true && mounted) {
+      Navigator.pop(context, true);
     }
   }
 }
+

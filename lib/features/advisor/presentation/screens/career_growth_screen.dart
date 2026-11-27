@@ -51,7 +51,7 @@ class CareerGrowthScreen extends StatelessWidget {
         centerTitle: false,
         leading: const backButton(isDark: true), // Force true for white icons on blue appbar
         title: Text(
-          'Level Progression',
+          'Career Progression',
           style: GoogleFonts.montserrat(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -249,7 +249,7 @@ class CareerGrowthScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    "CURRENT RANK",
+                    "CURRENT CADDER",
                     style: GoogleFonts.montserrat(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -271,7 +271,7 @@ class CareerGrowthScreen extends StatelessWidget {
                   text: TextSpan(
                     children: [
                       TextSpan(
-                        text: "Next rank: ",
+                        text: "Next Promotion : ",
                         style: GoogleFonts.montserrat(
                           fontSize: 14,
                           color: AppColors.getSecondaryTextColor(context),
@@ -402,7 +402,7 @@ class CareerGrowthScreen extends StatelessWidget {
     Color statusColor = isDone
         ? const Color(0xFF22C55E)
         : (isLagging ? const Color(0xFFF97316) : primaryBlue);
-    String statusText = isDone ? "COMPLETED" : (isLagging ? "LAGGING" : "IN PROGRESS");
+    String statusText = isDone ? "COMPLETED" : (isLagging ? "INCOMPLETE" : "IN PROGRESS");
 
     IconData icon;
     // Clean up metric name

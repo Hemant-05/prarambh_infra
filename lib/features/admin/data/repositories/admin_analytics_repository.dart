@@ -24,4 +24,20 @@ class AdminAnalyticsRepository {
       rethrow;
     }
   }
+
+  Future<List<dynamic>> exportBusinessAnalysisData() async {
+    try {
+      final response = await apiClient.exportBusinessAnalysisData();
+      if (response is Map &&
+          (response['status'] == true || response['status'] == 'success')) {
+        return (response['data'] as List<dynamic>?) ?? [];
+      }
+      throw Exception(
+        (response is Map ? response['message']?.toString() : null) ??
+            'Failed to export business analytics data',
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

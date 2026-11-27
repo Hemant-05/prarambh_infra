@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/pip_helper.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/back_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -28,7 +29,7 @@ class _AdvisorPromotionScreenState extends State<AdvisorPromotionScreen> {
   }
 
   String _formatAmount(double amount) {
-    return '₹${NumberFormat('#,##0', 'en_IN').format(amount)}';
+    return PipHelper.formatPip(amount);
   }
 
   @override

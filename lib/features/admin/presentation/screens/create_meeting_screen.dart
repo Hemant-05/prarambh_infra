@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
@@ -74,12 +75,14 @@ class _CreateMeetingScreenState extends State<CreateMeetingScreen> {
   }
 
   Future<void> _pickImage() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Meeting Image / Banner',
+      subtitle: 'Take a picture with camera or select from storage',
     );
-    if (result != null && result.files.single.path != null) {
+    if (file != null) {
       setState(() {
-        _selectedImage = File(result.files.single.path!);
+        _selectedImage = file;
       });
     }
   }
@@ -183,25 +186,28 @@ class _CreateMeetingScreenState extends State<CreateMeetingScreen> {
       final success = await provider.updateMeeting(widget.existingMeeting!.id, data, image: _selectedImage);
       if (!mounted) return;
       if (success) {
-        _showSnack('Meeting updated successfully!');
         if (_selectedVideo != null) {
-          _showSnack('Starting video upload in background...');
-          provider.uploadVideoInBackground(widget.existingMeeting!.id, _selectedVideo!);
+          _showSnack('Uploading meeting video, please wait...');
+          await provider.uploadVideoInBackground(widget.existingMeeting!.id, _selectedVideo!);
         }
+        _showSnack('Meeting updated successfully!');
         Navigator.pop(context, true);
       } else {
-        _showSnack('Failed to update meeting. Please try again.', isError: true);
+        final error = provider.errorMessage!.isNotEmpty
+            ? provider.errorMessage
+            : 'Failed to update meeting. Please try again.';
+        _showSnack(error!, isError: true);
       }
     } else {
       // CREATE MEETING
       final meetingId = await provider.addMeeting(data, image: _selectedImage);
       if (!mounted) return;
       if (meetingId != null) {
-        _showSnack('Meeting created successfully!');
         if (_selectedVideo != null) {
-          _showSnack('Starting video upload in background...');
-          provider.uploadVideoInBackground(meetingId, _selectedVideo!);
+          _showSnack('Uploading meeting video, please wait...');
+          await provider.uploadVideoInBackground(meetingId, _selectedVideo!);
         }
+        _showSnack('Meeting created successfully!');
         Navigator.pop(context, true);
       } else {
         _showSnack('Failed to create meeting. Please try again.', isError: true);

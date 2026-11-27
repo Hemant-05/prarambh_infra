@@ -8,6 +8,7 @@ import 'admin_deals_screen.dart';
 
 import 'package:provider/provider.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/utils/excel_helper.dart';
 import '../../../../core/utils/ui_helper.dart';
 import '../providers/admin_advisor_provider.dart';
 import '../providers/admin_enquiry_provider.dart';
@@ -95,6 +96,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'MY PROFILE',
   ];
 
+  Future<void> _exportBusinessMis(BuildContext context) async {
+    final adminProvider = context.read<AdminProvider>();
+    if (adminProvider.isExporting) return;
+
+    final data = await adminProvider.fetchExportBusinessMisData();
+    if (!context.mounted) return;
+
+    if (data == null) {
+      UIHelper.showError(
+        context,
+        UIHelper.summarizeError(
+          adminProvider.exportError ?? 'Failed to export Business MIS',
+        ),
+      );
+      return;
+    }
+
+    if ((data is Map && data.isEmpty) || (data is List && data.isEmpty)) {
+      UIHelper.showError(context, 'No Business MIS data available to export');
+      return;
+    }
+
+    final shared = await ExcelHelper.exportBusinessMisToExcel(data);
+    if (!context.mounted) return;
+    if (!shared) {
+      UIHelper.showError(context, 'Failed to share Business MIS Excel file');
+    }
+  }
+
   void _refreshCurrentPage(BuildContext context, int index) {
     switch (index) {
       case 0:
@@ -146,11 +176,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
-            tooltip: 'Refresh Data',
-            onPressed: () => _refreshCurrentPage(context, currentIndex),
-          ),
+          if (currentIndex == 0)
+            IconButton(
+              icon: adminProvider.isExporting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.download, color: Colors.white),
+              tooltip: 'Export Business MIS',
+              onPressed: adminProvider.isExporting
+                  ? null
+                  : () => _exportBusinessMis(context),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.white),
+              tooltip: 'Refresh Data',
+              onPressed: () => _refreshCurrentPage(context, currentIndex),
+            ),
         ],
       ),
 

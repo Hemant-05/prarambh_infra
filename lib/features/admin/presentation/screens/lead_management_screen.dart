@@ -37,7 +37,7 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 7, vsync: this, initialIndex: widget.initialIndex);
+    _tabController = TabController(length: 8, vsync: this, initialIndex: widget.initialIndex);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AdminLeadProvider>().fetchUnassignedLeads();
@@ -90,12 +90,15 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
           leadsToExport = filteredPipeline.where((l) => l.stage.toLowerCase() == 'site visit' && l.advisorCode.isNotEmpty).toList();
           break;
         case 4:
-          leadsToExport = filteredPipeline.where((l) => l.stage.toLowerCase() == 'booking' && l.advisorCode.isNotEmpty).toList();
+          leadsToExport = filteredPipeline.where((l) => l.stage.toLowerCase() == 'follow up' && l.advisorCode.isNotEmpty).toList();
           break;
         case 5:
-          leadsToExport = filteredPipeline.where((l) => l.stage.toLowerCase() == 'dead' && l.advisorCode.isNotEmpty).toList();
+          leadsToExport = filteredPipeline.where((l) => (l.stage.toLowerCase() == 'booking' || l.stage.toLowerCase() == 'pending_verification') && l.advisorCode.isNotEmpty).toList();
           break;
         case 6:
+          leadsToExport = filteredPipeline.where((l) => l.stage.toLowerCase() == 'dead' && l.advisorCode.isNotEmpty).toList();
+          break;
+        case 7:
           leadsToExport = filteredPipeline.where((l) => l.stage.toLowerCase() == 'completed' && l.advisorCode.isNotEmpty).toList();
           break;
       }
@@ -108,7 +111,7 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
     
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Generating Excel file...')));
     
-    final stageNames = ['New', 'Suspecting', 'Prospecting', 'Site_Visit', 'Booking', 'Dead', 'Completed'];
+    final stageNames = ['New', 'Suspecting', 'Prospecting', 'Site_Visit', 'Follow_Up', 'Booking', 'Dead', 'Completed'];
     final prefix = 'Admin_${stageNames[_tabController.index]}';
     
     final success = await ExcelHelper.exportLeadsToExcel(leadsToExport, prefix: prefix);
@@ -207,6 +210,7 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
                     Tab(text: 'Suspecting'),
                     Tab(text: 'Prospecting'),
                     Tab(text: 'Site Visit'),
+                    Tab(text: 'Follow Up'),
                     Tab(text: 'Booking'),
                     Tab(text: 'Dead'),
                     Tab(text: 'Completed'),
@@ -286,6 +290,26 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
                             .where(
                               (l) =>
                                   l.stage.toLowerCase() == 'site visit' &&
+                                  l.advisorCode.isNotEmpty,
+                            )
+                            .toList(),
+                        cardColor,
+                        primaryBlue,
+                        isDark,
+                      ),
+                      _buildStageList(
+                        LeadFilterHelper.filterLeads(
+                              leads: provider.leads,
+                              query: _searchController.text,
+                              category: _selectedCategory,
+                              potential: _selectedPotential,
+                              startDate: _startDate,
+                              endDate: _endDate,
+                              attempts: _selectedAttempts,
+                            )
+                            .where(
+                              (l) =>
+                                  l.stage.toLowerCase() == 'follow up' &&
                                   l.advisorCode.isNotEmpty,
                             )
                             .toList(),
@@ -1160,6 +1184,40 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
                       padding: const EdgeInsets.all(8),
                     ),
                     const SizedBox(width: 4),
+                    if (isDead) ...[
+                      ElevatedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                LeadDetailsScreen(lead: lead, isAdmin: true),
+                          ),
+                        ),
+                        icon: const Icon(Icons.replay, size: 12, color: Colors.white),
+                        label: Text(
+                          'Reopen',
+                          style: GoogleFonts.montserrat(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 9,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
                     ElevatedButton(
                       onPressed: () => Navigator.push(
                         context,

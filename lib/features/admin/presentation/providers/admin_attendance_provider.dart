@@ -12,10 +12,14 @@ class AdminAttendanceProvider extends ChangeNotifier with ErrorHandlerMixin {
   List<MeetingModel> _meetings = [];
   MeetingModel? _selectedMeeting;
   bool _isSaving = false;
+  bool _isExporting = false;
+  String? _exportError;
 
   List<MeetingModel> get meetings => _meetings;
   MeetingModel? get selectedMeeting => _selectedMeeting;
   bool get isSaving => _isSaving;
+  bool get isExporting => _isExporting;
+  String? get exportError => _exportError;
   set isSaving(bool value) {
     _isSaving = value;
     notifyListeners();
@@ -80,9 +84,19 @@ class AdminAttendanceProvider extends ChangeNotifier with ErrorHandlerMixin {
       final raw = await repository.getSingleMeeting(meetingId);
       if (raw is Map<String, dynamic>) {
         _selectedMeeting = MeetingModel.fromJson(raw);
+      } else if (raw is List && raw.isNotEmpty && raw.first is Map<String, dynamic>) {
+        _selectedMeeting = MeetingModel.fromJson(raw.first as Map<String, dynamic>);
+      } else {
+        // Fallback to local meetings list if available
+        try {
+          _selectedMeeting = _meetings.firstWhere((m) => m.id == meetingId);
+        } catch (_) {}
       }
     } catch (e) {
       debugPrint('Fetch Meeting Error: $e');
+      try {
+        _selectedMeeting = _meetings.firstWhere((m) => m.id == meetingId);
+      } catch (_) {}
       setError(UIHelper.summarizeError(e.toString()));
     } finally {
       setLoading(false);
@@ -108,6 +122,8 @@ class AdminAttendanceProvider extends ChangeNotifier with ErrorHandlerMixin {
     try {
       await repository.apiClient.uploadAttendanceVideo(meetingId, video);
       debugPrint('Background video upload completed for meeting $meetingId');
+      await fetchAllMeetings();
+      await fetchMeetingById(meetingId);
     } catch (e) {
       debugPrint('Background video upload failed for meeting $meetingId: $e');
     }
@@ -150,9 +166,15 @@ class AdminAttendanceProvider extends ChangeNotifier with ErrorHandlerMixin {
 
   Future<bool> updateMeeting(String id, Map<String, dynamic> data, {File? image}) async {
     isSaving = true;
+    clearError();
     try {
       final success = await repository.updateMeeting(id, data, image: image);
-      if (success) await fetchAllMeetings();
+      if (success) {
+        await fetchAllMeetings();
+        try {
+          await fetchMeetingById(id);
+        } catch (_) {}
+      }
       return success;
     } catch (e) {
       debugPrint('Update Meeting Error: $e');
@@ -160,6 +182,22 @@ class AdminAttendanceProvider extends ChangeNotifier with ErrorHandlerMixin {
       return false;
     } finally {
       isSaving = false;
+    }
+  }
+
+  Future<List<dynamic>?> fetchExportMeetingsData() async {
+    _isExporting = true;
+    _exportError = null;
+    notifyListeners();
+    try {
+      return await repository.exportMeetingsData();
+    } catch (e) {
+      debugPrint('Export Meetings Data Error: $e');
+      _exportError = UIHelper.summarizeError(e.toString());
+      return null;
+    } finally {
+      _isExporting = false;
+      notifyListeners();
     }
   }
 }

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:prarambh_infra/core/widgets/back_button.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/admin_document_provider.dart';
@@ -42,12 +43,14 @@ class _AddDocumentScreenState extends State<AddDocumentScreen> {
   }
 
   Future<void> _pickDocument() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Upload Document',
+      subtitle: 'Take a picture with camera or select from storage',
+      allowPdf: true,
     );
-    if (result != null) {
-      setState(() => _selectedFile = File(result.files.single.path!));
+    if (file != null) {
+      setState(() => _selectedFile = file);
     }
   }
 

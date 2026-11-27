@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:prarambh_infra/core/widgets/back_button.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/admin_contest_provider.dart';
@@ -95,23 +96,27 @@ class _CreateContestScreenState extends State<CreateContestScreen> {
   }
 
   Future<void> _pickImage() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Contest Reward Image',
+      subtitle: 'Take a picture with camera or select from storage',
     );
-    if (result != null && result.files.single.path != null) {
+    if (file != null) {
       setState(() {
-        _rewardImage = File(result.files.single.path!);
+        _rewardImage = file;
       });
     }
   }
 
   Future<void> _pickTitleImage() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Contest Title Banner',
+      subtitle: 'Take a picture with camera or select from storage',
     );
-    if (result != null && result.files.single.path != null) {
+    if (file != null) {
       setState(() {
-        _titleImage = File(result.files.single.path!);
+        _titleImage = file;
       });
     }
   }

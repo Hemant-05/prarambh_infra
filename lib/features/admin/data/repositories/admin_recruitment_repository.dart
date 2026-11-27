@@ -28,4 +28,33 @@ class AdminRecruitmentRepository {
       rethrow;
     }
   }
+
+  Future<List<dynamic>> getAllAdvisors({String? status}) async {
+    try {
+      final response = await apiClient.getAllAdvisors(status);
+      if (response is Map &&
+          (response['status'] == true || response['status'] == 'success')) {
+        return (response['data'] as List<dynamic>?) ?? [];
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<List<dynamic>> exportRecruitmentData() async {
+    try {
+      final response = await apiClient.exportRecruitmentData();
+      if (response is Map &&
+          (response['status'] == true || response['status'] == 'success')) {
+        return (response['data'] as List<dynamic>?) ?? [];
+      }
+      throw Exception(
+        (response is Map ? response['message']?.toString() : null) ??
+            'Failed to export recruitment data',
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

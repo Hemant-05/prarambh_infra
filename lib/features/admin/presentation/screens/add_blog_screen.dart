@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
+import '../../../../core/utils/image_picker_helper.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../features/client/data/models/blog_model.dart';
 import '../providers/admin_blog_provider.dart';
@@ -39,10 +40,14 @@ class _AddBlogScreenState extends State<AddBlogScreen> {
   }
 
   Future<void> _pickImage() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    final File? image = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Blog Cover Image',
+      subtitle: 'Take a photo with camera or choose from storage',
+    );
     if (image != null) {
       setState(() {
-        _selectedImage = File(image.path);
+        _selectedImage = image;
       });
     }
   }

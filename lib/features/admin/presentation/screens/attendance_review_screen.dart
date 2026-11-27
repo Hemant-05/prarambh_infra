@@ -335,14 +335,15 @@ class _AttendanceReviewScreenState extends State<AttendanceReviewScreen> {
     try {
       final upper = timeStr.toUpperCase();
       if (upper.contains('AM') || upper.contains('PM')) return timeStr;
-      
+
+      // Strip date portion if still present
       String t = timeStr;
       if (t.contains('T')) {
         t = t.split('T').last;
       } else if (t.contains(' ')) {
         t = t.split(' ').last;
       }
-      
+
       final parts = t.split(':');
       if (parts.isEmpty) return timeStr;
       final hour = int.parse(parts[0]);

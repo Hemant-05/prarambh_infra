@@ -55,4 +55,13 @@ class AdvisorLeadRepository {
       return response['status'] == true || response['status'] == 'success';
     } catch (e) { rethrow; }
   }
+
+  Future<bool> removeLeadFromPriority(String leadId) async {
+    try {
+      final response = await apiClient.removeLeadFromPriority(leadId);
+      return response['status'] == true || response['status'] == 'success';
+    } catch (e) {
+      return false;
+    }
+  }
 }

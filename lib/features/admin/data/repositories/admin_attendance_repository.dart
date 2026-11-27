@@ -13,6 +13,7 @@ class AdminAttendanceRepository {
         data['meeting_date'] ?? '',
         data['start_time'] ?? '',
         data['end_time'] ?? '',
+        data['location'] ?? '',
         image,
       );
       if (response['status'] == true) {
@@ -44,16 +45,14 @@ class AdminAttendanceRepository {
 
   Future<bool> updateMeeting(String id, Map<String, dynamic> data, {File? image}) async {
     try {
-      final response = await apiClient.updateMeeting(
-        id,
-        data['title'],
-        data['meeting_date'],
-        data['start_time'],
-        data['end_time'],
-        image,
-      );
-      return response['status'];
-    } catch (e) { rethrow; }
+      final response = await apiClient.updateMeeting(id, data);
+      return response != null &&
+          (response['status'] == true ||
+              response['status'] == 'true' ||
+              response['status'] == 'success');
+    } catch (e) {
+      rethrow;
+    }
   }
 
   Future<bool> deleteMeeting(String id) async {
@@ -95,5 +94,21 @@ class AdminAttendanceRepository {
 
   Future<List<AttendanceModel>> getAttendanceReport() async {
     return [];
+  }
+
+  Future<List<dynamic>> exportMeetingsData() async {
+    try {
+      final response = await apiClient.exportMeetingsData();
+      if (response is Map &&
+          (response['status'] == true || response['status'] == 'success')) {
+        return (response['data'] as List<dynamic>?) ?? [];
+      }
+      throw Exception(
+        (response is Map ? response['message']?.toString() : null) ??
+            'Failed to export meetings data',
+      );
+    } catch (e) {
+      rethrow;
+    }
   }
 }

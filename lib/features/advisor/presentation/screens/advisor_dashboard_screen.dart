@@ -3,18 +3,17 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:prarambh_infra/features/advisor/presentation/providers/advisor_attendance_provider.dart';
 import 'package:prarambh_infra/features/advisor/presentation/screens/team_activity_attendance_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:intl/intl.dart';
 import 'package:prarambh_infra/core/widgets/profile_image.dart';
 import 'package:prarambh_infra/features/advisor/presentation/providers/advisor_profile_provider.dart';
 import 'package:prarambh_infra/features/advisor/presentation/screens/advisor_profile_screen.dart';
 import 'package:prarambh_infra/features/advisor/presentation/screens/advisor_team_screen.dart';
+import 'package:prarambh_infra/features/admin/presentation/widgets/share_profile_sheet.dart';
 import 'package:provider/provider.dart';
 
 import 'package:prarambh_infra/core/theme/app_colors.dart';
 import 'package:prarambh_infra/features/auth/presentation/providers/auth_provider.dart';
 import '../providers/advisor_dashboard_provider.dart';
 import '../../data/models/advisor_dashboard_model.dart';
-import '../../data/models/resale_unit_model.dart';
 import '../providers/advisor_lead_provider.dart';
 import '../providers/advisor_project_provider.dart';
 import '../providers/advisor_team_provider.dart';
@@ -32,9 +31,7 @@ import 'package:prarambh_infra/features/advisor/presentation/screens/career_grow
 import '../../../../core/utils/access_helper.dart';
 import '../../../../core/utils/ui_helper.dart';
 import '../../../../core/widgets/top_performers_dialog.dart';
-import 'package:prarambh_infra/features/advisor/presentation/screens/advisor_unit_details_screen.dart';
-import 'package:prarambh_infra/features/admin/data/models/unit_model.dart';
-import 'package:prarambh_infra/features/admin/data/models/project_model.dart';
+import 'package:prarambh_infra/features/advisor/presentation/screens/advisor_resale_properties_screen.dart';
 
 class AdvisorDashboardScreen extends StatefulWidget {
   const AdvisorDashboardScreen({super.key});
@@ -137,7 +134,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
 
     final List<Widget> screens = [
       _buildDashboardContent(context),
-      const AdvisorProfileScreen(),
+      const AdvisorProfileScreen(isEmbedded: true),
       const AdvisorProjectsScreen(),
       const SalesPipelineScreen(),
       const AdvisorTeamScreen(),
@@ -160,26 +157,61 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
         ),
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _handleGlobalRefresh,
-          ),
+          if (_selectedIndex != 1)
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _handleGlobalRefresh,
+            ),
           if (_selectedIndex == 1)
             Consumer<AdvisorProfileProvider>(
               builder: (context, profileProvider, _) {
                 if (profileProvider.profile == null) {
                   return const SizedBox.shrink();
                 }
-                return IconButton(
-                  icon: const Icon(Icons.edit_note, size: 28),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AdvisorEditProfileScreen(
-                        profile: profileProvider.profile!,
-                      ),
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.share_outlined),
+                      tooltip: 'Share Profile',
+                      onPressed: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (context) => ShareProfileSheet(
+                            profile: profileProvider.profile!,
+                          ),
+                        );
+                      },
                     ),
-                  ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_note, size: 28),
+                      tooltip: 'Edit Profile',
+                      onPressed: () async {
+                        final updated = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AdvisorEditProfileScreen(
+                              profile: profileProvider.profile!,
+                            ),
+                          ),
+                        );
+                        if (updated == true && context.mounted) {
+                          final code = context
+                                  .read<AuthProvider>()
+                                  .currentUser
+                                  ?.advisorCode ??
+                              '';
+                          if (code.isNotEmpty) {
+                            context
+                                .read<AdvisorDashboardProvider>()
+                                .fetchDashboardData(code);
+                          }
+                        }
+                      },
+                    ),
+                  ],
                 );
               },
             ),
@@ -272,14 +304,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
           ],
         ),
       ),
-      body: Column(
-        children: [
-          _buildGlobalTaskReminderBar(context),
-          Expanded(
-            child: IndexedStack(index: _selectedIndex, children: screens),
-          ),
-        ],
-      ),
+      body: IndexedStack(index: _selectedIndex, children: screens),
     );
   }
 
@@ -355,7 +380,10 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
                     context,
                     data.pendingActions.length,
                   ),
-                  _buildPendingActionsList(context, data.pendingActions),
+                  _buildPendingActionsList(
+                    context,
+                    data.pendingActions.reversed.toList(),
+                  ),
                   const SizedBox(height: 24),
 
                   _buildSectionTitle(context, 'Promotion Status'),
@@ -853,14 +881,14 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
             sales.booking.toString(),
             'BOOKING',
             const Color(0xFF10B981), // Emerald
-            onTap: () => _navigateToSalesPipeline(3),
+            onTap: () => _navigateToSalesPipeline(4),
           ),
           _buildSalesCard(
             context,
             sales.completed.toString(),
             'COMPLETED',
             const Color(0xFF059669), // Green
-            onTap: () => _navigateToSalesPipeline(4),
+            onTap: () => _navigateToSalesPipeline(5),
           ),
           _buildSalesCard(
             context,
@@ -951,7 +979,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
         'icon': Icons.event_available_outlined,
         'label': 'Upcoming\nInstallment',
       },
-      {'icon': Icons.event_note_outlined, 'label': 'Attendance'},
+      {'icon': Icons.event_note_outlined, 'label': 'Meeting \n & Attendance'},
       {'icon': Icons.calculate_outlined, 'label': 'Calculator'},
       {'icon': Icons.pie_chart_outline, 'label': 'Business Plan'},
     ];
@@ -978,7 +1006,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
                 MaterialPageRoute(builder: (_) => const DocumentCenterScreen()),
               );
             }
-            if (actions[index]['label'] == 'Attendance') {
+            if (actions[index]['label'] == 'Meeting \n & Attendance') {
               if (AdvisorAccessHelper.check(context, feature: 'attendance')) {
                 Navigator.push(
                   context,
@@ -987,14 +1015,6 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
                   ),
                 );
               }
-            }
-            if (actions[index]['label'] == 'Business Plan') {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const BusinessPlanScreen(),
-                ),
-              );
             }
             if (actions[index]['label'] == 'Upcoming\nInstallment') {
               Navigator.pushNamed(context, '/upcoming_installments');
@@ -1263,7 +1283,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
               final metricName = m.metric.toLowerCase();
               if (metricName.contains('personal booking')) {
                 context.read<AdvisorLeadProvider>().setPipelineTab(
-                  3,
+                  4,
                 ); // Booking
                 setState(() => _selectedIndex = 3); // Main Sales Tab
               } else if (metricName.contains('team size')) {
@@ -1417,7 +1437,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _buildSectionTitle(context, 'Active Contest'),
+        _buildSectionTitle(context, 'Running Contest'),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
@@ -1456,7 +1476,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
         ),
         child: Center(
           child: Text(
-            "No active contests right now.",
+            "No running contests right now.",
             style: GoogleFonts.montserrat(color: secondaryTextColor),
           ),
         ),
@@ -1590,6 +1610,50 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
               ),
             );
           }),
+          Consumer<AdvisorDashboardProvider>(
+            builder: (context, provider, _) {
+              final count =
+                  provider.resaleUnits.where((u) => u.isAvailable).length;
+              return _drawerItem(
+                context,
+                Icons.home_work_outlined,
+                'RESALE PROPERTIES',
+                () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) =>
+                          const AdvisorResalePropertiesScreen(),
+                    ),
+                  );
+                },
+                trailing: count > 0
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.amber.withOpacity(0.4),
+                          ),
+                        ),
+                        child: Text(
+                          '$count Available',
+                          style: GoogleFonts.montserrat(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.amber.shade800,
+                          ),
+                        ),
+                      )
+                    : null,
+              );
+            },
+          ),
           _drawerItem(context, Icons.emoji_events_outlined, 'CONTEST', () {
             if (AdvisorAccessHelper.check(context, feature: 'contests')) {
               Navigator.push(
@@ -1648,7 +1712,7 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
           _drawerItem(context, Icons.leaderboard_outlined, 'STARWALL', () {
             Navigator.pushNamed(context, '/advisor_leaderboard');
           }),
-          _drawerItem(context, Icons.people_outline, 'MY RECRUITMENT', () {
+          _drawerItem(context, Icons.people_outline, 'MY TEAM', () {
             if (AdvisorAccessHelper.check(context, feature: 'recruitment')) {
               Navigator.pushNamed(context, '/recruiter_dashboard');
             }
@@ -1746,8 +1810,9 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
     BuildContext context,
     IconData icon,
     String title,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    Widget? trailing,
+  }) {
     return ListTile(
       leading: Icon(icon, color: Theme.of(context).textTheme.bodySmall?.color),
       title: Text(
@@ -1758,480 +1823,8 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
           color: Theme.of(context).textTheme.bodyMedium?.color,
         ),
       ),
+      trailing: trailing,
       onTap: onTap,
-    );
-  }
-
-  Widget _buildGlobalTaskReminderBar(BuildContext context) {
-    return Consumer<AdvisorDashboardProvider>(
-      builder: (context, provider, _) {
-        final resaleUnits = provider.resaleUnits
-            .where((u) => u.isAvailable)
-            .toList();
-
-        if (resaleUnits.isEmpty) {
-          return const SizedBox.shrink();
-        }
-
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-
-        return GestureDetector(
-          onTap: () => _buildResalePropertiesBottomSheet(context, resaleUnits),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [
-                        Colors.amber.withOpacity(0.2),
-                        Colors.amber.withOpacity(0.1),
-                      ]
-                    : [Colors.amber.shade50, Colors.white],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-              ),
-              border: Border(
-                bottom: BorderSide(
-                  color: Colors.amber.withOpacity(isDark ? 0.3 : 0.2),
-                  width: 1,
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.home_work_outlined,
-                    size: 16,
-                    color: Colors.amber,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Resale Properties",
-                        style: GoogleFonts.montserrat(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: isDark
-                              ? Colors.amber
-                              : Colors.amber.shade900,
-                        ),
-                      ),
-                      Text(
-                        "${resaleUnits.length} Resale properties available",
-                        style: GoogleFonts.montserrat(
-                          fontSize: 10,
-                          color: isDark ? Colors.white70 : Colors.black87,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  "VIEW ALL",
-                  style: GoogleFonts.montserrat(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.arrow_forward_ios,
-                  size: 10,
-                  color: Theme.of(context).primaryColor,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _handleResaleTap(BuildContext context, ResaleUnitModel resale) {
-    final projectProvider = context.read<AdvisorProjectProvider>();
-
-    // 1. Find the project in the local projects list
-    ProjectModel? project = projectProvider.projects.firstWhere(
-      (p) => p.id == resale.projectId,
-      orElse: () => ProjectModel(
-        id: resale.projectId,
-        projectName: resale.colonyName,
-        description: 'Project details for ${resale.colonyName}',
-        developerName: '',
-        reraNumber: 'N/A',
-        tncpNumber: '',
-        landOwnerName: '',
-        projectType: resale.propertyType,
-        constructionStatus: 'Ready to Move',
-        status: 'Active',
-        fullAddress: resale.colonyName,
-        locationMapUrl: '',
-        city: 'N/A',
-        marketValue: resale.totalValue,
-        totalPlots: 0,
-        buildArea: '',
-        budgetRange: '',
-        ratePerSqft: double.tryParse(resale.ratePerSqft) ?? 0,
-        videoUrl: '',
-        brochureUrl: '',
-        brochureFile: '',
-        images: resale.unitImages,
-        amenities: [],
-        specialties: [],
-        createdAt: DateTime.now(),
-      ),
-    );
-
-    // 2. Map ResaleUnitModel to UnitModel
-    final unit = UnitModel(
-      id: resale.id,
-      projectId: resale.projectId,
-      towerName: resale.towerName,
-      floorNumber: resale.floorNumber,
-      unitNumber: resale.unitNumber,
-      configuration: resale.configuration,
-      propertyType: resale.propertyType,
-      saleCategory: resale.saleCategory,
-      facing: resale.facing,
-      location: 'N/A',
-      plotNumber: resale.plotNumber,
-      plotDimensions: resale.plotDimensions,
-      areaSqft: double.tryParse(resale.areaSqft) ?? 0,
-      buildupArea: 0,
-      ratePerSqft: double.tryParse(resale.ratePerSqft) ?? 0,
-      size: resale.areaSqft,
-      availabilityStatus: resale.availabilityStatus,
-      unitImages: resale.unitImages,
-    );
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AdvisorUnitDetailsScreen(unit: unit, project: project),
-      ),
-    );
-  }
-
-  void _buildResalePropertiesBottomSheet(
-    BuildContext context,
-    List<ResaleUnitModel> resaleUnits,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryBlue = Theme.of(context).primaryColor;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.5,
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            children: [
-              // Handle Bar
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.home_work_outlined,
-                        color: Colors.amber,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      "Resale Properties",
-                      style: GoogleFonts.montserrat(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: primaryBlue.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        "${resaleUnits.length} Listed",
-                        style: GoogleFonts.montserrat(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: primaryBlue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-                  children: [
-                    resaleUnits.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.04)
-                                    : Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isDark
-                                      ? Colors.white12
-                                      : Colors.grey.shade200,
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'No resale properties available',
-                                  style: GoogleFonts.montserrat(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? Colors.white54
-                                        : Colors.grey,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          )
-                        : SizedBox(
-                            height: 170,
-                            child: ListView.builder(
-                              scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              itemCount: resaleUnits.length,
-                              itemBuilder: (ctx, i) => _buildResaleCard(
-                                resaleUnits[i],
-                                primaryBlue,
-                                isDark,
-                              ),
-                            ),
-                          ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryBlue,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      "Close",
-                      style: GoogleFonts.montserrat(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildResaleCard(ResaleUnitModel unit, Color blue, bool isDark) {
-    final isAvailable = unit.isAvailable;
-    final statusColor = isAvailable ? Colors.green : Colors.red;
-    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-
-    final totalVal = unit.totalValue;
-    final formatted = totalVal >= 100000
-        ? '₹${(totalVal / 100000).toStringAsFixed(1)}L'
-        : '₹${NumberFormat('#,##0', 'en_IN').format(totalVal)}';
-
-    return InkWell(
-      onTap: () => _handleResaleTap(context, unit),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: 210,
-        margin: const EdgeInsets.only(right: 12),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isDark ? Colors.white12 : Colors.grey.shade200,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header strip
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.1),
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14),
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.home_work_outlined,
-                    size: 14,
-                    color: Colors.amber,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      unit.colonyName.trim(),
-                      style: GoogleFonts.montserrat(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF1A2340),
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: blue.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          unit.configuration,
-                          style: GoogleFonts.montserrat(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: blue,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isAvailable ? 'Available' : 'Sold Out',
-                          style: GoogleFonts.montserrat(
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            color: statusColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Unit : ${unit.plotNumber.isEmpty ? unit.unitNumber : unit.plotNumber}  ·  ${unit.plotDimensions}',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 11,
-                      color: isDark ? Colors.white70 : Colors.grey.shade700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${double.parse(unit.areaSqft).toStringAsFixed(0)} sq.ft  ·  ${unit.propertyType}',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 11,
-                      color: isDark ? Colors.white54 : Colors.grey.shade500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '₹${unit.ratePerSqft}/sq.ft',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 9,
-                      color: isDark ? Colors.white54 : Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    formatted,
-                    style: GoogleFonts.montserrat(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: blue,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

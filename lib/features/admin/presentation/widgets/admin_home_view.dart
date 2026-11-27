@@ -22,6 +22,7 @@ import 'package:prarambh_infra/features/admin/data/models/admin_dashboard_model.
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class AdminHomeView extends StatefulWidget {
   const AdminHomeView({super.key});
@@ -472,8 +473,19 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  data.priorityLeads.isEmpty
-                      ? Center(
+                  Builder(
+                    builder: (context) {
+                      final activePriorityLeads = data.priorityLeads.where((item) {
+                        final stage = (item is Map ? item['stage'] : '')?.toString().toLowerCase() ?? '';
+                        return stage != 'completed' &&
+                            stage != 'booking' &&
+                            stage != 'pending_verification' &&
+                            stage != 'dead' &&
+                            stage != 'closed';
+                      }).toList();
+
+                      if (activePriorityLeads.isEmpty) {
+                        return Center(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 20),
                             child: Text(
@@ -483,25 +495,29 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                               ),
                             ),
                           ),
-                        )
-                      : SizedBox(
-                          height: 100,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            clipBehavior: Clip.none,
-                            itemCount: data.priorityLeads.length,
-                            itemBuilder: (context, index) {
-                              final leadData = data.priorityLeads[index];
-                              return _buildPriorityLeadCard(
-                                context,
-                                Map<String, dynamic>.from(leadData),
-                                cardColor,
-                                primaryBlue,
-                                textColor,
-                              );
-                            },
-                          ),
+                        );
+                      }
+
+                      return SizedBox(
+                        height: 100,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          itemCount: activePriorityLeads.length,
+                          itemBuilder: (context, index) {
+                            final leadData = activePriorityLeads[index];
+                            return _buildPriorityLeadCard(
+                              context,
+                              Map<String, dynamic>.from(leadData),
+                              cardColor,
+                              primaryBlue,
+                              textColor,
+                            );
+                          },
                         ),
+                      );
+                    },
+                  ),
 
                   const SizedBox(height: 20),
 
@@ -728,7 +744,7 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                                       crossAxisAlignment: CrossAxisAlignment.end,
                                       children: [
                                         Text(
-                                          '₹${formatPrice(double.tryParse(closure['payment_amount']?.toString() ?? '0') ?? 0)}',
+                                          PipHelper.formatPip(double.tryParse(closure['payment_amount']?.toString() ?? '0') ?? 0),
                                           style: GoogleFonts.montserrat(
                                             fontWeight: FontWeight.bold,
                                             fontSize: 16,

@@ -108,7 +108,7 @@ class AdvisorApplicationModel {
     addDocIfPresent('addresscard_front_photo', 'Aadhar Front');
     addDocIfPresent('addresscard_back_photo', 'Aadhar Back');
     addDocIfPresent('pancard_photo', 'PAN Card Front');
-    addDocIfPresent('pancard_back_photo', 'PAN Card Back');
+    addDocIfPresent('pancard_back_photo', 'Bank Passbook');
     addDocIfPresent('profile_photo', 'Profile Photo');
 
     List<Map<String, String>> refPersons = [];

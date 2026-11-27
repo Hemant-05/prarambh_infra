@@ -780,7 +780,7 @@ class _AdvisorRegistrationScreenState extends State<AdvisorRegistrationScreen> {
                     isDark: isDark,
                   ),
                   _buildUploadBox(
-                    'PAN Card (Back)',
+                    'Bank Passbook',
                     'pan_back',
                     provider.panBackPhoto,
                     provider.panBackPhotoUrl,
@@ -1137,7 +1137,7 @@ class _AdvisorRegistrationScreenState extends State<AdvisorRegistrationScreen> {
           ),
           const SizedBox(height: 8),
           GestureDetector(
-            onTap: () => provider.pickFile(type),
+            onTap: () => provider.pickFile(context, type),
             child: DottedBorder(
               child: Container(
                 width: double.infinity,

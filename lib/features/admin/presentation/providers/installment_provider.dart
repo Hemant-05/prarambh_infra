@@ -13,11 +13,15 @@ class InstallmentProvider extends ChangeNotifier {
 
   List<UpcomingInstallmentModel> _upcomingInstallments = [];
   bool _isLoading = false;
+  bool _isExporting = false;
   String? _error;
+  String? _exportError;
 
   List<UpcomingInstallmentModel> get upcomingInstallments => _upcomingInstallments;
   bool get isLoading => _isLoading;
+  bool get isExporting => _isExporting;
   String? get error => _error;
+  String? get exportError => _exportError;
 
   Future<void> fetchUpcomingInstallments({String? advisorCode}) async {
     _isLoading = true;
@@ -138,5 +142,21 @@ class InstallmentProvider extends ChangeNotifier {
       onLayout: (PdfPageFormat format) async => pdf.save(),
       name: 'Invoice_${installment.dealId}_${installment.installmentIndex}.pdf',
     );
+  }
+
+  Future<List<dynamic>?> fetchExportUpcomingInstallmentsData() async {
+    _isExporting = true;
+    _exportError = null;
+    notifyListeners();
+    try {
+      return await repository.exportUpcomingInstallmentsData();
+    } catch (e) {
+      debugPrint('Export Upcoming Installments Error: $e');
+      _exportError = e.toString().replaceFirst('Exception: ', '');
+      return null;
+    } finally {
+      _isExporting = false;
+      notifyListeners();
+    }
   }
 }

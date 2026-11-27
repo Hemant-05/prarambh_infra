@@ -88,9 +88,9 @@ class _AdvisorAchievementScreenState extends State<AdvisorAchievementScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           child: Row(
                             children: [
-                              Expanded(child: _buildKPICard(context, "LIFETIME VOLUME", "₹15 Cr", Icons.bar_chart_rounded, const Color(0xFFE3F2FD), Colors.blue)),
+                              Expanded(child: _buildKPICard(context, "LIFETIME VOLUME", "15000 PIP", Icons.bar_chart_rounded, const Color(0xFFE3F2FD), Colors.blue)),
                               const SizedBox(width: 16),
-                              Expanded(child: _buildKPICard(context, "COMMISSION", "₹35 L", Icons.account_balance_wallet_outlined, const Color(0xFFFFF3E0), Colors.orange)),
+                              Expanded(child: _buildKPICard(context, "COMMISSION", "350 PIP", Icons.account_balance_wallet_outlined, const Color(0xFFFFF3E0), Colors.orange)),
                             ],
                           ),
                         ),

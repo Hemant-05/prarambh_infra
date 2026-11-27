@@ -121,6 +121,12 @@ class AdminLeadProvider extends ChangeNotifier with ErrorHandlerMixin {
       Map<String, dynamic> data = {"stage": newStage};
       if (extraData != null) data.addAll(extraData);
 
+      final s = newStage.toLowerCase();
+      if (s == 'completed' || s == 'booking' || s == 'pending_verification' || (extraData != null && extraData['is_priority'] == 0)) {
+        data['is_priority'] = 0;
+        repository.removeLeadFromPriority(leadId).then((_) => fetchPriorityLeads()).catchError((_) => false);
+      }
+
       final success = await repository.updateLead(leadId, data);
       if(success){
         fetchLeads();

@@ -52,14 +52,34 @@ class AdvisorAttendanceProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final targetDate = date ?? DateTime.now();
-      final dateStr = DateFormat('yyyy-MM-dd').format(targetDate);
-      
-      // Use the new optimized single API call
-      _meetings = await repository.getDailyMeetings(dateStr, advisorId);
+      // 1. Fetch all meetings across all dates
+      final allMeetings = await repository.getAllMeetings();
+
+      // 2. Also fetch daily meetings for today to get advisor-specific attendance info (check-in/out)
+      final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      List<AdvisorMeetingModel> todayMeetings = [];
+      try {
+        todayMeetings = await repository.getDailyMeetings(todayStr, advisorId);
+      } catch (_) {}
+
+      final todayMap = {for (var m in todayMeetings) m.id: m};
+
+      // 3. Merge: replace today's meetings in allMeetings with todayMeetings (which have attendance info)
+      _meetings = allMeetings.map((m) {
+        if (todayMap.containsKey(m.id)) {
+          return todayMap[m.id]!;
+        }
+        return m;
+      }).toList();
     } catch (e) {
       debugPrint('Fetch Meetings Error: $e');
-      _meetings = [];
+      try {
+        final targetDate = date ?? DateTime.now();
+        final dateStr = DateFormat('yyyy-MM-dd').format(targetDate);
+        _meetings = await repository.getDailyMeetings(dateStr, advisorId);
+      } catch (_) {
+        _meetings = [];
+      }
     } finally {
       _isLoading = false;
       notifyListeners();

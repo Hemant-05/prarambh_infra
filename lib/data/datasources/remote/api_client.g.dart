@@ -667,6 +667,227 @@ class _ApiClient implements ApiClient {
   }
 
   @override
+  Future<dynamic> requestProfileUpdateOtp(dynamic body) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    final _data = body;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'POST', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/advisor/profile-update/request-otp',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> verifyAndUpdateAdvisorProfile(
+    String email,
+    String otp,
+    String? fullName,
+    String? phone,
+    String? fatherName,
+    String? dob,
+    String? gender,
+    String? nomineeName,
+    String? nomineePhone,
+    String? relationship,
+    String? occupation,
+    String? aadhaar,
+    String? pan,
+    String? bankName,
+    String? accNumber,
+    String? ifsc,
+    String? address,
+    String? city,
+    String? state,
+    String? pincode,
+    String? applicationNumber,
+    String? maritalStatus,
+    String? branchCode,
+    String? branchLocation,
+    String? headOffice,
+    String? primaryProfession,
+    String? qualification,
+    String? nationality,
+    String? referencePerson,
+    File? aadharFront,
+    File? aadharBack,
+    File? panPhoto,
+    File? panBackPhoto,
+    File? profilePhoto,
+  ) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    final _data = FormData();
+    _data.fields.add(MapEntry('email', email));
+    _data.fields.add(MapEntry('otp', otp));
+    if (fullName != null) {
+      _data.fields.add(MapEntry('full_name', fullName));
+    }
+    if (phone != null) {
+      _data.fields.add(MapEntry('phone', phone));
+    }
+    if (fatherName != null) {
+      _data.fields.add(MapEntry('father_name', fatherName));
+    }
+    if (dob != null) {
+      _data.fields.add(MapEntry('date_of_birth', dob));
+    }
+    if (gender != null) {
+      _data.fields.add(MapEntry('gender', gender));
+    }
+    if (nomineeName != null) {
+      _data.fields.add(MapEntry('nomineename', nomineeName));
+    }
+    if (nomineePhone != null) {
+      _data.fields.add(MapEntry('nomineephone', nomineePhone));
+    }
+    if (relationship != null) {
+      _data.fields.add(MapEntry('relationship', relationship));
+    }
+    if (occupation != null) {
+      _data.fields.add(MapEntry('occupation', occupation));
+    }
+    if (aadhaar != null) {
+      _data.fields.add(MapEntry('aadhaar_number', aadhaar));
+    }
+    if (pan != null) {
+      _data.fields.add(MapEntry('pan_number', pan));
+    }
+    if (bankName != null) {
+      _data.fields.add(MapEntry('bank_name', bankName));
+    }
+    if (accNumber != null) {
+      _data.fields.add(MapEntry('account_number', accNumber));
+    }
+    if (ifsc != null) {
+      _data.fields.add(MapEntry('ifsc_code', ifsc));
+    }
+    if (address != null) {
+      _data.fields.add(MapEntry('address', address));
+    }
+    if (city != null) {
+      _data.fields.add(MapEntry('city', city));
+    }
+    if (state != null) {
+      _data.fields.add(MapEntry('state', state));
+    }
+    if (pincode != null) {
+      _data.fields.add(MapEntry('pincode', pincode));
+    }
+    if (applicationNumber != null) {
+      _data.fields.add(MapEntry('application_number', applicationNumber));
+    }
+    if (maritalStatus != null) {
+      _data.fields.add(MapEntry('marital_status', maritalStatus));
+    }
+    if (branchCode != null) {
+      _data.fields.add(MapEntry('branch_code', branchCode));
+    }
+    if (branchLocation != null) {
+      _data.fields.add(MapEntry('branch_location', branchLocation));
+    }
+    if (headOffice != null) {
+      _data.fields.add(MapEntry('head_office', headOffice));
+    }
+    if (primaryProfession != null) {
+      _data.fields.add(MapEntry('primary_profession', primaryProfession));
+    }
+    if (qualification != null) {
+      _data.fields.add(MapEntry('qualification', qualification));
+    }
+    if (nationality != null) {
+      _data.fields.add(MapEntry('nationality', nationality));
+    }
+    if (referencePerson != null) {
+      _data.fields.add(MapEntry('reference_person', referencePerson));
+    }
+    if (aadharFront != null) {
+      _data.files.add(
+        MapEntry(
+          'addresscard_front_photo',
+          MultipartFile.fromFileSync(
+            aadharFront.path,
+            filename: aadharFront.path.split(Platform.pathSeparator).last,
+          ),
+        ),
+      );
+    }
+    if (aadharBack != null) {
+      _data.files.add(
+        MapEntry(
+          'addresscard_back_photo',
+          MultipartFile.fromFileSync(
+            aadharBack.path,
+            filename: aadharBack.path.split(Platform.pathSeparator).last,
+          ),
+        ),
+      );
+    }
+    if (panPhoto != null) {
+      _data.files.add(
+        MapEntry(
+          'pancard_photo',
+          MultipartFile.fromFileSync(
+            panPhoto.path,
+            filename: panPhoto.path.split(Platform.pathSeparator).last,
+          ),
+        ),
+      );
+    }
+    if (panBackPhoto != null) {
+      _data.files.add(
+        MapEntry(
+          'pancard_back_photo',
+          MultipartFile.fromFileSync(
+            panBackPhoto.path,
+            filename: panBackPhoto.path.split(Platform.pathSeparator).last,
+          ),
+        ),
+      );
+    }
+    if (profilePhoto != null) {
+      _data.files.add(
+        MapEntry(
+          'profile_photo',
+          MultipartFile.fromFileSync(
+            profilePhoto.path,
+            filename: profilePhoto.path.split(Platform.pathSeparator).last,
+          ),
+        ),
+      );
+    }
+    final _options = _setStreamType<dynamic>(
+      Options(
+            method: 'POST',
+            headers: _headers,
+            extra: _extra,
+            contentType: 'multipart/form-data',
+          )
+          .compose(
+            _dio.options,
+            '/advisor/profile-update/verify-and-update',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
   Future<dynamic> changeAdvisorStatus(String id, dynamic body) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
@@ -2253,6 +2474,7 @@ class _ApiClient implements ApiClient {
     String meetingDate,
     String startTime,
     String endTime,
+    String? location,
     File? image,
   ) async {
     final _extra = <String, dynamic>{};
@@ -2264,6 +2486,9 @@ class _ApiClient implements ApiClient {
     _data.fields.add(MapEntry('meeting_date', meetingDate));
     _data.fields.add(MapEntry('start_time', startTime));
     _data.fields.add(MapEntry('end_time', endTime));
+    if (location != null) {
+      _data.fields.add(MapEntry('location', location));
+    }
     if (image != null) {
       _data.files.add(
         MapEntry(
@@ -2296,49 +2521,13 @@ class _ApiClient implements ApiClient {
   }
 
   @override
-  Future<dynamic> updateMeeting(
-    String id,
-    String? title,
-    String? meetingDate,
-    String? startTime,
-    String? endTime,
-    File? image,
-  ) async {
+  Future<dynamic> updateMeeting(String id, dynamic data) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
-    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
-    final _data = FormData();
-    if (title != null) {
-      _data.fields.add(MapEntry('title', title));
-    }
-    if (meetingDate != null) {
-      _data.fields.add(MapEntry('meeting_date', meetingDate));
-    }
-    if (startTime != null) {
-      _data.fields.add(MapEntry('start_time', startTime));
-    }
-    if (endTime != null) {
-      _data.fields.add(MapEntry('end_time', endTime));
-    }
-    if (image != null) {
-      _data.files.add(
-        MapEntry(
-          'image',
-          MultipartFile.fromFileSync(
-            image.path,
-            filename: image.path.split(Platform.pathSeparator).last,
-          ),
-        ),
-      );
-    }
+    final _data = data;
     final _options = _setStreamType<dynamic>(
-      Options(
-            method: 'PUT',
-            headers: _headers,
-            extra: _extra,
-            contentType: 'multipart/form-data',
-          )
+      Options(method: 'PUT', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
             '/meetings/update/${id}',
@@ -2486,10 +2675,12 @@ class _ApiClient implements ApiClient {
   Future<dynamic> checkInAttendance(
     String meetingId,
     String advisorId,
-    File photo,
-  ) async {
+    File photo, {
+    String? checkInTime,
+  }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
     final _data = FormData();
     _data.fields.add(MapEntry('meeting_id', meetingId));
@@ -2503,6 +2694,9 @@ class _ApiClient implements ApiClient {
         ),
       ),
     );
+    if (checkInTime != null) {
+      _data.fields.add(MapEntry('check_in_time', checkInTime));
+    }
     final _options = _setStreamType<dynamic>(
       Options(
             method: 'POST',
@@ -2527,10 +2721,12 @@ class _ApiClient implements ApiClient {
   Future<dynamic> checkOutAttendance(
     String meetingId,
     String advisorId,
-    File photo,
-  ) async {
+    File photo, {
+    String? checkOutTime,
+  }) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
+    queryParameters.removeWhere((k, v) => v == null);
     final _headers = <String, dynamic>{};
     final _data = FormData();
     _data.fields.add(MapEntry('meeting_id', meetingId));
@@ -2544,6 +2740,9 @@ class _ApiClient implements ApiClient {
         ),
       ),
     );
+    if (checkOutTime != null) {
+      _data.fields.add(MapEntry('check_out_time', checkOutTime));
+    }
     final _options = _setStreamType<dynamic>(
       Options(
             method: 'POST',
@@ -3582,6 +3781,133 @@ class _ApiClient implements ApiClient {
           .compose(
             _dio.options,
             '/installments/upcoming',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> exportRecruitmentData() async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/export/recruitment',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> exportMeetingsData() async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/export/meetings',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> exportBusinessAnalysisData() async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/export/business-analysis',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> exportUpcomingInstallmentsData() async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/export/upcoming-installments',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> exportBusinessMisData() async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{};
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/export/business-mis',
+            queryParameters: queryParameters,
+            data: _data,
+          )
+          .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
+    );
+    final _result = await _dio.fetch(_options);
+    final _value = _result.data;
+    return _value;
+  }
+
+  @override
+  Future<dynamic> exportAdvisorIncomeData(String? advisorCode) async {
+    final _extra = <String, dynamic>{};
+    final queryParameters = <String, dynamic>{r'advisor_code': advisorCode};
+    queryParameters.removeWhere((k, v) => v == null);
+    final _headers = <String, dynamic>{};
+    const Map<String, dynamic>? _data = null;
+    final _options = _setStreamType<dynamic>(
+      Options(method: 'GET', headers: _headers, extra: _extra)
+          .compose(
+            _dio.options,
+            '/export/advisor-income',
             queryParameters: queryParameters,
             data: _data,
           )

@@ -3,8 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/models/advisor_meeting_model.dart';
+import '../providers/advisor_attendance_provider.dart';
 
 class AdvisorMeetingDetailsScreen extends StatefulWidget {
   final AdvisorMeetingModel meeting;
@@ -19,12 +21,17 @@ class _AdvisorMeetingDetailsScreenState
     extends State<AdvisorMeetingDetailsScreen> {
   @override
   Widget build(BuildContext context) {
-    final primaryBlue = AppColors.getPrimaryBlue(context);
+    final provider = context.watch<AdvisorAttendanceProvider>();
+    final meeting = provider.meetings.firstWhere(
+      (m) => m.id == widget.meeting.id,
+      orElse: () => widget.meeting,
+    );
+
     final cardColor = AppColors.getCardColor(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Status text and color helper
-    final status = widget.meeting.status.toUpperCase();
+    final status = meeting.status.toUpperCase();
     Color statusColor = Colors.green;
     if (status == 'ONGOING') statusColor = Colors.orange;
     if (status == 'COMPLETED') statusColor = Colors.blue;
@@ -56,8 +63,8 @@ class _AdvisorMeetingDetailsScreenState
               height: MediaQuery.of(context).size.height * 0.45,
               width: double.infinity,
               child: _MeetingMediaCarousel(
-                videoUrl: widget.meeting.videoUrl,
-                imageUrl: widget.meeting.imageUrl,
+                videoUrl: meeting.videoUrl,
+                imageUrl: meeting.imageUrl,
               ),
             ),
           ),
@@ -113,7 +120,7 @@ class _AdvisorMeetingDetailsScreenState
                             ),
                           ),
                           Text(
-                            _formatDate(widget.meeting.meetingDate),
+                            _formatDate(meeting.meetingDate),
                             style: GoogleFonts.montserrat(
                               fontSize: 12,
                               color: Colors.grey[500],
@@ -126,7 +133,7 @@ class _AdvisorMeetingDetailsScreenState
 
                       // Title
                       Text(
-                        widget.meeting.title,
+                        meeting.title,
                         style: GoogleFonts.montserrat(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -141,42 +148,42 @@ class _AdvisorMeetingDetailsScreenState
                       _buildDetailRow(
                         Icons.access_time_outlined,
                         'Time',
-                        '${_formatTime(widget.meeting.startTime)} - ${_formatTime(widget.meeting.endTime)}',
+                        '${_formatTime(meeting.startTime)} - ${_formatTime(meeting.endTime)}',
                         isDark,
                       ),
                       const SizedBox(height: 14),
                       _buildDetailRow(
                         Icons.location_on_outlined,
                         'Location',
-                        widget.meeting.location,
+                        meeting.location,
                         isDark,
                       ),
 
                       // Attendance Info
-                      if (widget.meeting.checkInTime != null || widget.meeting.checkOutTime != null) ...[
+                      if (meeting.checkInTime != null || meeting.checkOutTime != null) ...[
                         const SizedBox(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (widget.meeting.checkInTime != null)
+                            if (meeting.checkInTime != null)
                               Expanded(
                                 child: _buildAttendanceCard(
                                   label: 'Checked In',
-                                  time: _formatTime(widget.meeting.checkInTime!),
-                                  photoUrl: widget.meeting.checkInPhoto,
+                                  time: _formatTime(meeting.checkInTime!),
+                                  photoUrl: meeting.checkInPhoto,
                                   isDark: isDark,
                                   icon: Icons.login,
                                   color: Colors.green,
                                 ),
                               ),
-                            if (widget.meeting.checkInTime != null && widget.meeting.checkOutTime != null)
+                            if (meeting.checkInTime != null && meeting.checkOutTime != null)
                               const SizedBox(width: 12),
-                            if (widget.meeting.checkOutTime != null)
+                            if (meeting.checkOutTime != null)
                               Expanded(
                                 child: _buildAttendanceCard(
                                   label: 'Checked Out',
-                                  time: _formatTime(widget.meeting.checkOutTime!),
-                                  photoUrl: widget.meeting.checkOutPhoto,
+                                  time: _formatTime(meeting.checkOutTime!),
+                                  photoUrl: meeting.checkOutPhoto,
                                   isDark: isDark,
                                   icon: Icons.logout,
                                   color: Colors.blue,
@@ -185,8 +192,8 @@ class _AdvisorMeetingDetailsScreenState
                           ],
                         ),
                       ],
-                      if (widget.meeting.checkInTime != null &&
-                          widget.meeting.checkOutTime == null) ...[
+                      if (meeting.checkInTime != null &&
+                          meeting.checkOutTime == null) ...[
                         const SizedBox(height: 24),
                         SizedBox(
                           width: double.infinity,
@@ -382,11 +389,17 @@ class _AdvisorMeetingDetailsScreenState
     try {
       final upper = timeStr.toUpperCase();
       if (upper.contains('AM') || upper.contains('PM')) return timeStr;
-      
+
+      // Handle ISO strings with timezone or Z directly
+      if (timeStr.contains('T') || timeStr.endsWith('Z')) {
+        try {
+          final dt = DateTime.parse(timeStr).toLocal();
+          return DateFormat('h:mm a').format(dt);
+        } catch (_) {}
+      }
+
       String t = timeStr;
-      if (t.contains('T')) {
-        t = t.split('T').last;
-      } else if (t.contains(' ')) {
+      if (t.contains(' ')) {
         t = t.split(' ').last;
       }
       

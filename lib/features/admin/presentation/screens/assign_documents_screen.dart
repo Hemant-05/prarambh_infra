@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:prarambh_infra/core/widgets/back_button.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/admin_document_provider.dart';
@@ -34,20 +35,22 @@ class _AssignDocumentsScreenState extends State<AssignDocumentsScreen> {
   File? idCard;
 
   Future<void> _pickFile(String type) async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'png'],
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Upload $type',
+      subtitle: 'Take a picture with camera or select from storage',
+      allowPdf: true,
     );
 
-    if (result != null) {
+    if (file != null) {
       setState(() {
         if (type == 'Welcome Letter') {
-          welcomeLetter = File(result.files.single.path!);
+          welcomeLetter = file;
         }
         if (type == 'Application Form') {
-          applicationForm = File(result.files.single.path!);
+          applicationForm = file;
         }
-        if (type == 'ID Card') idCard = File(result.files.single.path!);
+        if (type == 'ID Card') idCard = file;
       });
     }
   }

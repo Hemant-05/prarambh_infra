@@ -17,4 +17,24 @@ class AdminRepository {
       rethrow;
     }
   }
+
+  Future<dynamic> exportBusinessMisData() async {
+    try {
+      final response = await apiClient.exportBusinessMisData();
+      if (response is Map &&
+          (response['status'] == true ||
+              response['status'] == 'success' ||
+              response['success'] == true)) {
+        return response['data'];
+      }
+      if (response is Map) {
+        throw Exception(
+          response['message'] ?? 'Failed to export Business MIS data',
+        );
+      }
+      throw Exception('Invalid response format');
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

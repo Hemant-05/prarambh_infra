@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/core/utils/file_download_helper.dart';
 import 'package:prarambh_infra/core/widgets/property_browser_sheet.dart';
 
@@ -31,6 +32,7 @@ import '../../../advisor/data/models/advisor_profile_model.dart';
 import '../../../admin/presentation/screens/advisor_profile_screen.dart'
     as admin;
 import '../../../advisor/presentation/screens/lead_notes_full_screen.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class LeadDetailsScreen extends StatefulWidget {
   final LeadModel lead;
@@ -400,6 +402,11 @@ Please feel free to contact us for more information.""";
       }
     }
 
+    final stageLower = newStage.toLowerCase();
+    final shouldUnmarkPriority = stageLower == 'booking' ||
+        stageLower == 'pending_verification' ||
+        stageLower == 'completed';
+
     final extraData = {
       "communication_attempt": attemptCounter,
       "property_id":
@@ -412,6 +419,10 @@ Please feel free to contact us for more information.""";
       "meeting_point": meetingPoint ?? '',
       "reason": reason ?? rejectionReason ?? '',
     };
+
+    if (shouldUnmarkPriority) {
+      extraData["is_priority"] = 0;
+    }
 
     if (note != null && note.isNotEmpty) {
       extraData["notes"] = jsonEncode(_noteHistory);
@@ -440,12 +451,22 @@ Please feel free to contact us for more information.""";
     }
 
     if (success && mounted) {
-      setState(() => currentStage = newStage.toLowerCase());
+      setState(() {
+        currentStage = newStage.toLowerCase();
+        if (shouldUnmarkPriority) {
+          _isPriorityToggle = false;
+        }
+      });
+      if (shouldUnmarkPriority) {
+        try {
+          context.read<AdminLeadProvider>().removeLeadFromPriority(_currentLead.id);
+        } catch (_) {}
+      }
     }
   }
 
   void _incrementAttemptAndCheck(String reason) {
-    int maxAttempts = currentStage == 'site visit' ? 10 : 5;
+    int maxAttempts = (currentStage == 'site visit' || currentStage == 'follow up') ? 10 : 5;
     setState(() => attemptCounter++);
 
     if (attemptCounter >= maxAttempts) {
@@ -541,6 +562,7 @@ Please feel free to contact us for more information.""";
     Color statusColor = primaryBlue;
     if (currentStage == "closed") statusColor = Colors.grey;
     if (currentStage == "site visit") statusColor = Colors.orange;
+    if (currentStage == "follow up") statusColor = Colors.purple;
     if (currentStage == "booking" || currentStage == "pending_verification") {
       statusColor = Colors.green;
     }
@@ -629,12 +651,14 @@ Please feel free to contact us for more information.""";
                   'suspecting',
                   'prospecting',
                   'site visit',
+                  'follow up',
                 ].contains(currentStage))
                   _buildAttemptCounter(cardColor, primaryBlue),
 
                 if (currentStage == "suspecting")
                   _buildSuspectingActions(primaryBlue),
-                if (currentStage == "closed") _buildRejectionInfo(),
+                if (currentStage == "closed" || currentStage == "dead")
+                  _buildRejectionInfo(),
 
                 // Unified Sections: Property & Notes (Shown if property exists or for all stages)
                 if (selectedPropertyId != null)
@@ -647,6 +671,8 @@ Please feel free to contact us for more information.""";
                   _buildProspectingInfo(primaryBlue),
                 if (currentStage == "site visit")
                   _buildSiteVisitInfo(primaryBlue),
+                if (currentStage == "follow up")
+                  _buildFollowUpInfo(primaryBlue, cardColor),
                 if (currentStage == "booking" ||
                     currentStage == "pending_verification")
                   _buildBookingFlow(primaryBlue, cardColor),
@@ -807,16 +833,16 @@ Please feel free to contact us for more information.""";
   // NEW SITE VISIT FEATURES: PHOTO & LOCATION
   // ======================================================================
   Future<void> _pickAndUploadSiteVisitPhoto() async {
-    final picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.camera,
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Site Visit Photo',
+      subtitle: 'Take a picture with camera or select from storage',
       imageQuality: 70,
     );
 
-    if (image != null) {
+    if (file != null) {
       setState(() => _isLoading = true);
       try {
-        final file = File(image.path);
         bool success = false;
 
         final data = {
@@ -1453,7 +1479,7 @@ Please feel free to contact us for more information.""";
                             Expanded(
                               child: _buildInfoItem(
                                 'Slab Rate',
-                                '₹ ${double.tryParse(profile.slab)?.toStringAsFixed(0) ?? profile.slab}',
+                                PipHelper.formatPip(double.tryParse(profile.slab) ?? 0),
                                 textColor,
                                 icon: Icons.percent,
                               ),
@@ -1565,7 +1591,7 @@ Please feel free to contact us for more information.""";
   }
 
   Widget _buildAttemptCounter(Color cardColor, Color primaryBlue) {
-    int max = currentStage == 'site visit' ? 10 : 5;
+    int max = (currentStage == 'site visit' || currentStage == 'follow up') ? 10 : 5;
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
       padding: const EdgeInsets.all(16),
@@ -2000,7 +2026,7 @@ Please feel free to contact us for more information.""";
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Paid: ₹${paidAmt.toStringAsFixed(0)}",
+                "Paid: ${PipHelper.formatPip(paidAmt)}",
                 style: const TextStyle(
                   fontSize: 12,
                   color: Colors.green,
@@ -2008,7 +2034,7 @@ Please feel free to contact us for more information.""";
                 ),
               ),
               Text(
-                "Total: ₹${totalAmt.toStringAsFixed(0)}",
+                "Total: ${PipHelper.formatPip(totalAmt)}",
                 style: TextStyle(
                   fontSize: 12,
                   color: isDark ? Colors.white54 : Colors.grey[600],
@@ -2078,7 +2104,7 @@ Please feel free to contact us for more information.""";
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Amount: ₹${inst['amount']}",
+                              "Amount: ${PipHelper.formatPip(double.tryParse(inst['amount']?.toString() ?? '0') ?? 0)}",
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -2412,71 +2438,35 @@ Please feel free to contact us for more information.""";
         SizedBox(
           width: double.infinity,
           height: 50,
-          child: ElevatedButton(
+          child: ElevatedButton.icon(
             onPressed: () async {
               if (!widget.isAdmin && _currentLead.siteVisitPhoto.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      'Please upload a site visit photo before proceeding to booking verification.',
+                      'Please upload a site visit photo before proceeding to follow up.',
                     ),
                     backgroundColor: Colors.red,
                   ),
                 );
                 return;
               }
-              
-              if (!widget.isAdmin) {
-                try {
-                  final dealProvider = context.read<AdminDealProvider>();
-                  final authProvider = context.read<AuthProvider>();
-                  
-                  bool success = await dealProvider.initiateDeal(
-                    clientName: _currentLead.clientName,
-                    clientNumber: _currentLead.clientNumber,
-                    clientEmail: '',
-                    advisorCode: authProvider.currentUser?.advisorCode ?? '',
-                    leadId: _currentLead.id.toString(),
-                    propertyId: _selectedProject?.id.toString() ?? selectedPropertyId?.toString() ?? '0',
-                    unitId: _selectedUnit?.id.toString() ?? selectedUnitId?.toString() ?? '0',
-                  );
 
-                  if (!success) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Failed to create deal. Please select a Project and Unit first.'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                    return; // Stop and do not update stage if deal creation fails
-                  }
-                } catch (e) {
-                  debugPrint("Failed to create deal: $e");
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Error: $e'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                  }
-                  return;
-                }
-              }
-
-              _updateStageInDb("pending_verification", note: "Site visit successful. Lead submitted for booking verification.");
+              _updateStageInDb("follow up", note: "Site visit completed. Lead moved to Follow Up stage.");
             },
             style: ElevatedButton.styleFrom(
               backgroundColor:
                   (!widget.isAdmin && _currentLead.siteVisitPhoto.isEmpty)
                   ? Colors.grey
-                  : Colors.green,
+                  : const Color(0xFF7C3AED), // distinct vibrant purple for Follow - Up
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
-            child: const Text(
-              "Visit Successful - Submit for Verification",
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            icon: const Icon(Icons.follow_the_signs, color: Colors.white),
+            label: const Text(
+              "Follow - Up",
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
             ),
           ),
         ),
@@ -2493,6 +2483,217 @@ Please feel free to contact us for more information.""";
           ),
         ),
       ],
+    );
+  }
+
+  // ======================================================================
+  // FOLLOW UP STAGE
+  // ======================================================================
+  Widget _buildFollowUpInfo(Color primaryBlue, Color cardColor) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? Colors.grey[700]! : Colors.grey[200]!;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.purple.withOpacity(0.3), width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.follow_the_signs, color: Colors.purple, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Follow Up Stage',
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: Colors.purple,
+                      ),
+                    ),
+                    Text(
+                      'Site visit done. Nurture client towards booking.',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 11,
+                        color: isDark ? Colors.white54 : Colors.grey[600],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Divider(color: borderColor),
+          const SizedBox(height: 12),
+
+          Text(
+            'ACTIONS',
+            style: GoogleFonts.montserrat(
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
+              color: Colors.grey[500],
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Call Client
+          _buildActionTile(
+            Icons.phone_rounded,
+            Colors.green,
+            'Call Client',
+            'Log a call attempt with this client.',
+            () async {
+              final Uri url = Uri.parse('tel:${_currentLead.clientNumber}');
+              if (await canLaunchUrl(url)) {
+                await launchUrl(url);
+                // Show post-call logging sheet
+                if (mounted) _showNotConnectedSheet();
+              }
+            },
+          ),
+          const SizedBox(height: 10),
+
+          // Schedule New Site Visit
+          _buildActionTile(
+            Icons.add_location_alt_outlined,
+            Colors.blue,
+            'Schedule Another Site Visit',
+            'Book a new unit visit for this client.',
+            () => _showSiteVisitSheet(),
+          ),
+          
+          const SizedBox(height: 20),
+
+          Divider(color: borderColor),
+          const SizedBox(height: 16),
+
+          // Mark as Booking (client confirmed) – advisor only
+          if (!widget.isAdmin) ...[
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(
+                        'Confirm Booking',
+                        style: GoogleFonts.montserrat(fontWeight: FontWeight.bold),
+                      ),
+                      content: Text(
+                        'Is the client confirmed and ready to book? This will create a booking and send it for admin verification.',
+                        style: GoogleFonts.montserrat(fontSize: 13),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                          child: const Text('Yes, Book Now', style: TextStyle(color: Colors.white)),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (confirm != true || !mounted) return;
+
+                  try {
+                    final dealProvider = context.read<AdminDealProvider>();
+                    final authProvider = context.read<AuthProvider>();
+
+                    final bool dealSuccess = await dealProvider.initiateDeal(
+                      clientName: _currentLead.clientName,
+                      clientNumber: _currentLead.clientNumber,
+                      clientEmail: '',
+                      advisorCode: authProvider.currentUser?.advisorCode ?? '',
+                      leadId: _currentLead.id.toString(),
+                      propertyId: _selectedProject?.id.toString() ?? selectedPropertyId?.toString() ?? '0',
+                      unitId: _selectedUnit?.id.toString() ?? selectedUnitId?.toString() ?? '0',
+                    );
+
+                    if (!dealSuccess) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Failed to create booking. Please select a Project and Unit first.'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                  } catch (e) {
+                    debugPrint('Failed to create booking from Follow Up: $e');
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                      );
+                    }
+                    return;
+                  }
+
+                  _updateStageInDb(
+                    'pending_verification',
+                    note: 'Client confirmed interest after Follow Up. Booking submitted for admin verification.',
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+                label: Text(
+                  'Client Confirmed – Mark as Booking',
+                  style: GoogleFonts.montserrat(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Mark as Dead Lead
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: TextButton.icon(
+                onPressed: () => _showNotInterestedSheet(),
+                icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                label: Text(
+                  'Not Interested – Mark as Dead Lead',
+                  style: GoogleFonts.montserrat(
+                    color: Colors.red,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -2610,7 +2811,7 @@ Please feel free to contact us for more information.""";
               children: [
                 const Text("Amount", style: TextStyle(color: Colors.grey)),
                 Text(
-                  "₹ ${_tokenAmountCtrl.text}",
+                  PipHelper.formatPip(double.tryParse(_tokenAmountCtrl.text) ?? 0),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -2735,37 +2936,280 @@ Please feel free to contact us for more information.""";
   }
 
   Widget _buildRejectionInfo() {
+    final reasonText = (rejectionReason != null && rejectionReason!.isNotEmpty)
+        ? rejectionReason!
+        : (_currentLead.reason.isNotEmpty
+            ? _currentLead.reason
+            : "Marked as Not Interested / Dead Lead");
+
     return Container(
       padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.grey.shade200,
+        color: Colors.red.shade50,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade400),
+        border: Border.all(color: Colors.red.shade200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.report, color: Colors.grey, size: 20),
-              SizedBox(width: 8),
-              Text(
-                "Lead Closed",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black54,
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.cancel_outlined, color: Colors.red, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Lead Marked as Dead",
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "This lead is currently inactive.",
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.red.shade700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            rejectionReason ?? _currentLead.reason,
-            style: const TextStyle(color: Colors.black87),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.red.shade100),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Reason:",
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  reasonText,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: ElevatedButton.icon(
+              onPressed: () => _showReopenLeadDialog(),
+              icon: const Icon(Icons.replay, color: Colors.white, size: 18),
+              label: const Text(
+                "Reopen Lead",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF16A34A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                elevation: 0,
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  void _showReopenLeadDialog() {
+    String selectedTargetStage = 'prospecting';
+    final noteController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.replay, color: Colors.green, size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    "Reopen Lead",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Select which stage to return this lead to:",
+                      style: TextStyle(fontSize: 13, color: Colors.black87),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: selectedTargetStage,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'prospecting',
+                          child: Text('Prospecting (Recommended)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'suspecting',
+                          child: Text('Suspecting'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'follow up',
+                          child: Text('Follow Up'),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedTargetStage = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      "Reopen Note / Reason:",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: noteController,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        hintText: "e.g., Client contacted again, interested in visiting...",
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade400,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        contentPadding: const EdgeInsets.all(12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: const Text("Cancel"),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final reasonStr = noteController.text.trim();
+                    final stageCapitalized = selectedTargetStage == 'follow up'
+                        ? 'Follow Up'
+                        : (selectedTargetStage[0].toUpperCase() +
+                            selectedTargetStage.substring(1));
+                    final userRole = widget.isAdmin ? 'Admin' : 'Advisor';
+                    final noteMessage =
+                        "Lead reopened by $userRole and moved to $stageCapitalized.${reasonStr.isNotEmpty ? ' Note: $reasonStr' : ''}";
+
+                    Navigator.pop(dialogCtx);
+
+                    setState(() {
+                      currentStage = selectedTargetStage.toLowerCase();
+                      attemptCounter = 0;
+                      rejectionReason = '';
+                    });
+
+                    await _updateStageInDb(
+                      selectedTargetStage,
+                      note: noteMessage,
+                      reason: '',
+                    );
+
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            "Lead reopened and moved to $stageCapitalized successfully.",
+                          ),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text(
+                    "Reopen Lead",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:intl/intl.dart';
 import 'package:prarambh_infra/core/widgets/back_button.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../data/models/deal_model.dart';
 import '../../../../core/utils/pdf_receipt_generator.dart';
 import '../../data/models/unit_model.dart';
+import '../../data/models/project_model.dart';
 import '../providers/admin_deal_provider.dart';
 import '../providers/admin_project_provider.dart';
 import '../providers/admin_lead_provider.dart';
@@ -20,6 +22,7 @@ import 'advisor_profile_screen.dart' as admin;
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/widgets/full_screen_image_viewer.dart';
 import '../../../../core/widgets/property_browser_sheet.dart';
+import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class DealManagementScreen extends StatefulWidget {
   final DealModel deal;
@@ -53,6 +56,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
   bool _isTotalAmountLocked = false;
 
   UnitModel? _unit;
+  ProjectModel? _selectedProject;
   String? _selectedUnitId;
   bool _isLoadingUnit = false;
 
@@ -91,21 +95,31 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
     try {
       final projectProvider = context.read<AdminProjectProvider>();
 
-      // Fetch unit details
-      final unit = await projectProvider.getUnitDetails(
-        widget.deal.unitId.toString(),
-      );
-
       // Ensure projects are fetched to find the project name
       if (projectProvider.projects.isEmpty) {
         await projectProvider.fetchProjects();
       }
 
+      // Fetch unit details
+      final unit = await projectProvider.getUnitDetails(
+        widget.deal.unitId.toString(),
+      );
+
       if (mounted) {
         setState(() {
           _unit = unit;
           _isLoadingUnit = false;
-          _totalAmountCtrl.text = widget.deal.paymentAmount ?? _unit!.calculatedPrice.toString();
+          try {
+            _selectedProject = projectProvider.projects.firstWhere(
+              (p) => p.id == unit.projectId,
+            );
+          } catch (_) {}
+
+          double rawTotal = double.tryParse(widget.deal.paymentAmount ?? '') ??
+              _unit!.calculatedPrice.toDouble();
+          _totalAmountCtrl.text = rawTotal > 0
+              ? (rawTotal / 1000).toStringAsFixed(rawTotal % 1000 == 0 ? 0 : 2)
+              : '';
         });
       }
     } catch (e) {
@@ -121,9 +135,11 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
     bool isClosed = widget.deal.dealStatus.toLowerCase() == 'closed';
     bool isVerified = widget.deal.dealStatus.toLowerCase() == 'verified' || isClosed;
 
-    _tokenAmountCtrl.text = widget.deal.tokenAmount ?? '';
-    double tAmt = double.tryParse(_tokenAmountCtrl.text) ?? 0;
-    if (tAmt > 0 && isVerified) {
+    double rawToken = double.tryParse(widget.deal.tokenAmount ?? '') ?? 0;
+    _tokenAmountCtrl.text = rawToken > 0
+        ? (rawToken / 1000).toStringAsFixed(rawToken % 1000 == 0 ? 0 : 2)
+        : '';
+    if (rawToken > 0 && isVerified) {
       _isTokenAmountLocked = true;
     }
 
@@ -148,9 +164,11 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
       _isTokenDateLocked = true;
     }
 
-    _totalAmountCtrl.text = widget.deal.paymentAmount ?? '';
-    double pAmt = double.tryParse(_totalAmountCtrl.text) ?? 0;
-    if (pAmt > 0 && isVerified) {
+    double rawTotal = double.tryParse(widget.deal.paymentAmount ?? '') ?? 0;
+    _totalAmountCtrl.text = rawTotal > 0
+        ? (rawTotal / 1000).toStringAsFixed(rawTotal % 1000 == 0 ? 0 : 2)
+        : '';
+    if (rawTotal > 0 && isVerified) {
       _isTotalAmountLocked = true;
     }
 
@@ -184,8 +202,8 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
   }
 
   void _generateInstallments() {
-    double total = double.tryParse(_totalAmountCtrl.text) ?? 0;
-    if (total <= 0 || _selectedPlan == 'Select Plan') return;
+    double totalPip = double.tryParse(_totalAmountCtrl.text) ?? 0;
+    if (totalPip <= 0 || _selectedPlan == 'Select Plan') return;
 
     List<double> percentages = [];
     if (_selectedPlan.contains('100%')) {
@@ -203,11 +221,13 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
     else if (_selectedPlan.contains('20%'))
       percentages = [0.2, 0.2, 0.2, 0.2, 0.2];
 
+    double totalRupees = totalPip * 1000.0;
+
     setState(() {
       _installments = percentages
           .map(
             (p) => {
-              "amount": (total * p).toStringAsFixed(0),
+              "amount": (totalRupees * p).toStringAsFixed(0),
               "date": "Select Date",
               "status": "Pending",
               "percent": "${(p * 100).toInt()}%",
@@ -218,13 +238,15 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
   }
 
   Future<void> _pickPropertyDoc() async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(
-      source: ImageSource.gallery,
+    final File? file = await ImagePickerHelper.pickImage(
+      context: context,
+      title: 'Property Document',
+      subtitle: 'Take a picture with camera or select from storage',
+      allowPdf: true,
       imageQuality: 70,
     );
-    if (image != null) {
-      setState(() => _newPropertyDoc = File(image.path));
+    if (file != null) {
+      setState(() => _newPropertyDoc = file);
     }
   }
 
@@ -257,7 +279,22 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
           setState(() {
             _selectedUnitId = unit.id.toString();
             _unit = unit;
+            _selectedProject = project;
+            double rawPrice = unit.calculatedPrice.toDouble();
+            _totalAmountCtrl.text = rawPrice > 0
+                ? (rawPrice / 1000).toStringAsFixed(rawPrice % 1000 == 0 ? 0 : 2)
+                : '';
+            _generateInstallments();
           });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Unit updated to ${unit.unitNumber.isNotEmpty ? unit.unitNumber : unit.plotNumber} (${project.projectName})',
+              ),
+              backgroundColor: const Color(0xFF10B981),
+              duration: const Duration(seconds: 2),
+            ),
+          );
         },
         onUnitTapOverride: (ctx, unit, project) async {
           return true;
@@ -350,12 +387,17 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                           return;
                         }
 
+                        double totalPip = double.tryParse(_totalAmountCtrl.text) ?? 0;
+                        double tokenPip = double.tryParse(_tokenAmountCtrl.text) ?? 0;
+                        String totalRupees = (totalPip * 1000).toStringAsFixed(0);
+                        String tokenRupees = (tokenPip * 1000).toStringAsFixed(0);
+
                         bool success = await provider.savePaymentPlan(
                           dealId: activeDeal.id.toString(),
                           installmentsJson: jsonEncode(_installments),
-                          totalAmount: _totalAmountCtrl.text,
+                          totalAmount: totalRupees,
                           status: overallStatus,
-                          tokenAmount: _tokenAmountCtrl.text,
+                          tokenAmount: tokenRupees,
                           tokenPaymentMode: _tokenPaymentMode,
                           tokenDate: _tokenDate != 'Select Date'
                               ? _tokenDate
@@ -391,7 +433,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                               ).format(DateTime.now());
                               context.read<AdminLeadProvider>().addLeadNote(
                                 activeDeal.leadId.toString(),
-                                "Booking verified by admin. Token collected: ₹${_tokenAmountCtrl.text} via $_tokenPaymentMode.",
+                                "Booking verified by admin. Token collected: ${PipHelper.formatPip(tokenPip * 1000)} via $_tokenPaymentMode.",
                                 now,
                               );
                               context
@@ -399,17 +441,49 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                                   .removeLeadFromPriority(
                                     activeDeal.leadId.toString(),
                                   );
+
+                              // Officially block/mark unit as Booked/Sold ONLY upon Admin verification
+                              final currentUnitId = _selectedUnitId ?? activeDeal.unitId.toString();
+                              if (currentUnitId.isNotEmpty && currentUnitId != '0') {
+                                final targetStatus = isFullyPaid ? 'Sold' : 'Booked';
+                                final currentProjectId = _unit?.projectId.toString() ??
+                                    _selectedProject?.id.toString() ??
+                                    activeDeal.propertyId.toString();
+                                context.read<AdminProjectProvider>().modifyUnit(
+                                  currentUnitId,
+                                  {'availability_status': targetStatus},
+                                  currentProjectId,
+                                );
+
+                                // If admin changed unit, release old unit back to 'Available'
+                                if (activeDeal.unitId != 0 && activeDeal.unitId.toString() != currentUnitId) {
+                                  context.read<AdminProjectProvider>().modifyUnit(
+                                    activeDeal.unitId.toString(),
+                                    {'availability_status': 'Available'},
+                                    activeDeal.propertyId.toString(),
+                                  );
+                                }
+                              }
                             }
+
+                            // Always unmark priority when deal is completed/verified
+                            context
+                                .read<AdminLeadProvider>()
+                                .removeLeadFromPriority(
+                                  activeDeal.leadId.toString(),
+                                );
 
                             if (isFullyPaid) {
                               context.read<AdminLeadProvider>().updateLeadStage(
                                 activeDeal.leadId.toString(),
                                 'completed',
+                                extraData: {'is_priority': 0},
                               );
                             } else {
                               context.read<AdminLeadProvider>().updateLeadStage(
                                 activeDeal.leadId.toString(),
                                 'completed',
+                                extraData: {'is_priority': 0},
                               );
                             }
                           }
@@ -584,11 +658,15 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                     context,
                     Icons.business_center_outlined,
                     "Project",
-                    activeDeal.projectName?.trim().isNotEmpty == true
-                        ? activeDeal.projectName!
-                        : (_unit?.projectId != null
-                              ? "Project #${_unit!.projectId}"
-                              : "Loading..."),
+                    _selectedProject?.projectName ??
+                        (activeDeal.unitId.toString() == _selectedUnitId &&
+                                activeDeal.projectName?.trim().isNotEmpty == true
+                            ? activeDeal.projectName!
+                            : (_unit?.projectId != null
+                                ? "Project #${_unit!.projectId}"
+                                : (activeDeal.projectName?.trim().isNotEmpty == true
+                                    ? activeDeal.projectName!
+                                    : "Loading..."))),
                   ),
                   const SizedBox(height: 8),
                   LayoutBuilder(
@@ -599,15 +677,13 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                         children: [
                           Builder(
                             builder: (context) {
-                              final unitVal =
-                                  activeDeal.unitNumber?.trim().isNotEmpty ==
-                                      true
-                                  ? activeDeal.unitNumber
-                                  : (_unit?.unitNumber.trim().isNotEmpty == true
-                                        ? _unit?.unitNumber
-                                        : null);
-                              final plotVal =
-                                  _unit?.plotNumber.trim().isNotEmpty == true
+                              final unitVal = _unit?.unitNumber.trim().isNotEmpty == true
+                                  ? _unit?.unitNumber
+                                  : (activeDeal.unitId.toString() == _selectedUnitId &&
+                                          activeDeal.unitNumber?.trim().isNotEmpty == true
+                                      ? activeDeal.unitNumber
+                                      : null);
+                              final plotVal = _unit?.plotNumber.trim().isNotEmpty == true
                                   ? _unit?.plotNumber
                                   : null;
 
@@ -615,11 +691,11 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                               String value = "N/A";
                               IconData icon = Icons.tag;
 
-                              if (unitVal != null && unitVal != "null") {
+                              if (unitVal != null && unitVal != "null" && unitVal.isNotEmpty) {
                                 label = "Unit";
                                 value = unitVal;
                                 icon = Icons.tag;
-                              } else if (plotVal != null && plotVal != "null") {
+                              } else if (plotVal != null && plotVal != "null" && plotVal.isNotEmpty) {
                                 label = "Plot No";
                                 value = plotVal;
                                 icon = Icons.grid_3x3;
@@ -637,7 +713,11 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                             constraints,
                             Icons.layers_outlined,
                             "Tower",
-                            activeDeal.towerName ?? _unit?.towerName ?? "N/A",
+                            _unit?.towerName.isNotEmpty == true
+                                ? _unit!.towerName
+                                : (activeDeal.unitId.toString() == _selectedUnitId
+                                    ? (activeDeal.towerName ?? "N/A")
+                                    : "N/A"),
                           ),
                           _buildCompactDetail(
                             constraints,
@@ -756,13 +836,13 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                   Row(
                     children: [
                       Icon(
-                        Icons.payments_outlined,
+                        Icons.monetization_on_outlined,
                         size: 16,
                         color: primaryBlue,
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        "TOKEN DETAILS",
+                        "TOKEN DETAILS (PIP POINTS)",
                         style: GoogleFonts.montserrat(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -770,20 +850,56 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                           letterSpacing: 1,
                         ),
                       ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: primaryBlue.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          "1 PIP = ₹1,000",
+                          style: GoogleFonts.montserrat(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: primaryBlue,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _tokenAmountCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     enabled: !_isTokenAmountLocked,
+                    onChanged: (v) => setState(() {}),
                     style: GoogleFonts.montserrat(
                       fontWeight: FontWeight.bold,
                       fontSize: 20,
                       color: textColor,
                     ),
                     decoration: InputDecoration(
-                      prefixText: "₹ ",
+                      prefixText: "PIP ",
+                      prefixStyle: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: primaryBlue,
+                      ),
+                      suffixText: "PIP Points",
+                      suffixStyle: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
+                      helperText: (double.tryParse(_tokenAmountCtrl.text) ?? 0) > 0
+                          ? "Equivalent: ₹${NumberFormat('#,##,###').format(((double.tryParse(_tokenAmountCtrl.text) ?? 0) * 1000).toInt())}"
+                          : "Enter token amount in PIP points",
+                      helperStyle: GoogleFonts.montserrat(
+                        fontSize: 11,
+                        color: Colors.grey[600],
+                        fontWeight: FontWeight.w500,
+                      ),
                       filled: true,
                       fillColor: Colors.grey.withOpacity(0.05),
                       contentPadding: const EdgeInsets.symmetric(
@@ -794,7 +910,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
-                      hintText: "0.00",
+                      hintText: "0",
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -931,34 +1047,77 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "NET PAYABLE ASSET VALUE",
-                      style: GoogleFonts.montserrat(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                        letterSpacing: 1,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          "NET PAYABLE ASSET VALUE",
+                          style: GoogleFonts.montserrat(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: primaryBlue.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "PIP Points",
+                            style: GoogleFonts.montserrat(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: primaryBlue,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _totalAmountCtrl,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       enabled: true,
-                      onChanged: (v) => _generateInstallments(),
+                      onChanged: (v) {
+                        setState(() {});
+                        _generateInstallments();
+                      },
                       style: GoogleFonts.montserrat(
                         fontWeight: FontWeight.bold,
                         fontSize: 24,
                         color: textColor,
                       ),
                       decoration: InputDecoration(
-                        prefixText: "₹ ",
+                        prefixText: "PIP ",
+                        prefixStyle: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                          color: primaryBlue,
+                        ),
+                        suffixText: "PIP Points",
+                        suffixStyle: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 12,
+                          color: Colors.grey,
+                        ),
+                        helperText: (double.tryParse(_totalAmountCtrl.text) ?? 0) > 0
+                            ? "Equivalent: ₹${NumberFormat('#,##,###').format(((double.tryParse(_totalAmountCtrl.text) ?? 0) * 1000).toInt())}"
+                            : "Enter total value in PIP points",
+                        helperStyle: GoogleFonts.montserrat(
+                          fontSize: 11,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
+                        ),
                         filled: true,
                         fillColor: Colors.grey.withOpacity(0.05),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide.none,
                         ),
+                        hintText: "0",
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -1064,7 +1223,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "₹ ${inst['amount'] ?? '0'}",
+                              PipHelper.formatPip(double.tryParse(inst['amount']?.toString() ?? '0') ?? 0),
                               style: GoogleFonts.montserrat(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
@@ -1924,7 +2083,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                             Expanded(
                               child: _buildInfoItem(
                                 'Slab Rate',
-                                '₹ ${double.tryParse(profile.slab)?.toStringAsFixed(0) ?? profile.slab}',
+                                PipHelper.formatPip(double.tryParse(profile.slab) ?? 0),
                                 textColor,
                                 icon: Icons.percent,
                               ),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:intl/intl.dart';
 import '../../../../data/datasources/remote/api_client.dart';
 import '../models/advisor_meeting_model.dart';
 import '../models/advisor_attendance_history_model.dart';
@@ -35,7 +36,14 @@ class AdvisorAttendanceRepository {
 
   Future<bool> checkIn(String meetingId, String advisorId, File photo) async {
     try {
-      final response = await apiClient.checkInAttendance(meetingId, advisorId, photo);
+      // Send local device time so the backend stores IST instead of defaulting to UTC
+      final String nowStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now());
+      final response = await apiClient.checkInAttendance(
+        meetingId,
+        advisorId,
+        photo,
+        checkInTime: nowStr,
+      );
       return response['status'] == true || response['status'] == 'success';
     } catch (e) {
       rethrow;
@@ -44,7 +52,14 @@ class AdvisorAttendanceRepository {
 
   Future<bool> checkOut(String meetingId, String advisorId, File photo) async {
     try {
-      final response = await apiClient.checkOutAttendance(meetingId, advisorId, photo);
+      // Send local device time so the backend stores IST instead of defaulting to UTC
+      final String nowStr = DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now());
+      final response = await apiClient.checkOutAttendance(
+        meetingId,
+        advisorId,
+        photo,
+        checkOutTime: nowStr,
+      );
       return response['status'] == true || response['status'] == 'success';
     } catch (e) {
       rethrow;

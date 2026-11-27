@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:dotted_border/dotted_border.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../providers/admin_project_provider.dart';
@@ -46,15 +47,14 @@ class _AddUnitScreenState extends State<AddUnitScreen>
   final List<File> _selectedUnitImages = [];
 
   Future<void> _pickImages() async {
-    FilePickerResult? result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      type: FileType.image,
+    final List<File> images = await ImagePickerHelper.pickMultipleImages(
+      context: context,
+      title: 'Upload Unit Images',
+      subtitle: 'Take a photo with camera or select from storage',
     );
-    if (result != null) {
+    if (images.isNotEmpty) {
       setState(() {
-        _selectedUnitImages.addAll(
-          result.paths.where((path) => path != null).map((path) => File(path!)),
-        );
+        _selectedUnitImages.addAll(images);
       });
     }
   }

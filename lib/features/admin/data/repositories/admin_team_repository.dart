@@ -64,4 +64,37 @@ class AdminTeamRepository {
       throw Exception(response['message'] ?? 'Failed to load team tree');
     } catch (e) { rethrow; }
   }
+
+  Future<List<dynamic>> exportAdvisorIncomeData({String? advisorCode}) async {
+    try {
+      final trimmedCode = advisorCode?.trim();
+      final queryCode =
+          (trimmedCode != null && trimmedCode.isNotEmpty) ? trimmedCode : null;
+      final response = await apiClient.exportAdvisorIncomeData(queryCode);
+      if (response is Map &&
+          (response['status'] == true ||
+              response['status'] == 'success' ||
+              response['success'] == true)) {
+        final List<dynamic> records =
+            response['data'] is List ? List<dynamic>.from(response['data']) : [];
+        if (queryCode != null) {
+          final target = queryCode.toLowerCase();
+          return records.where((raw) {
+            if (raw is! Map) return false;
+            final code = raw['advisor_code']?.toString().trim().toLowerCase();
+            return code == target;
+          }).toList();
+        }
+        return records;
+      }
+      if (response is Map) {
+        throw Exception(
+          response['message'] ?? 'Failed to export advisor income data',
+        );
+      }
+      throw Exception('Invalid response format');
+    } catch (e) {
+      rethrow;
+    }
+  }
 }

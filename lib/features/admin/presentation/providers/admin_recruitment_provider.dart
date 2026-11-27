@@ -12,10 +12,15 @@ class AdminRecruitmentProvider extends ChangeNotifier with ErrorHandlerMixin {
   RecruitmentDashboardModel? _dashboardData;
   List<RecruitedPersonModel> _currentRecruits = [];
   bool _isLoadingDetail = false;
+  bool _isExporting = false;
+
+  String? _exportError;
 
   RecruitmentDashboardModel? get dashboardData => _dashboardData;
   List<RecruitedPersonModel> get currentRecruits => _currentRecruits;
   bool get isLoadingDetail => _isLoadingDetail;
+  bool get isExporting => _isExporting;
+  String? get exportError => _exportError;
   set isLoadingDetail(bool value) {
     _isLoadingDetail = value;
     notifyListeners();
@@ -25,8 +30,22 @@ class AdminRecruitmentProvider extends ChangeNotifier with ErrorHandlerMixin {
     setLoading(true);
     setError(null);
     try {
-      final data = await repository.getDashboard();
-      _dashboardData = RecruitmentDashboardModel.fromJson(data);
+      final results = await Future.wait([
+        repository.getDashboard(),
+        repository.getAllAdvisors(),
+        repository.getAllAdvisors(status: 'suspended'),
+        repository.getAllAdvisors(status: 'inactive'),
+      ]);
+      final rawDashboard = results[0] as Map<String, dynamic>;
+      final rawAllAdvisors = <dynamic>[
+        ...(results[1] as List<dynamic>),
+        ...(results[2] as List<dynamic>),
+        ...(results[3] as List<dynamic>),
+      ];
+      _dashboardData = RecruitmentDashboardModel.fromJson(
+        rawDashboard,
+        allAdvisorsJson: rawAllAdvisors,
+      );
     } catch (e) {
       debugPrint('Fetch Dashboard Error: $e');
       setError(UIHelper.summarizeError(e.toString()));
@@ -63,6 +82,22 @@ class AdminRecruitmentProvider extends ChangeNotifier with ErrorHandlerMixin {
       _currentRecruits = [];
     } finally {
       isLoadingDetail = false;
+    }
+  }
+
+  Future<List<dynamic>?> fetchExportRecruitmentData() async {
+    _isExporting = true;
+    _exportError = null;
+    notifyListeners();
+    try {
+      return await repository.exportRecruitmentData();
+    } catch (e) {
+      debugPrint('Export Recruitment Data Error: $e');
+      _exportError = UIHelper.summarizeError(e.toString());
+      return null;
+    } finally {
+      _isExporting = false;
+      notifyListeners();
     }
   }
 }
