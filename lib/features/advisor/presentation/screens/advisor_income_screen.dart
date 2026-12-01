@@ -3,7 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:prarambh_infra/core/theme/app_colors.dart';
 import 'package:prarambh_infra/features/auth/presentation/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
+import '../../data/models/advisor_income_model.dart';
 import '../providers/advisor_income_provider.dart';
+import '../providers/advisor_project_provider.dart';
 import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class MyIncomeAnalyticsScreen extends StatefulWidget {
@@ -15,15 +17,47 @@ class MyIncomeAnalyticsScreen extends StatefulWidget {
 
 class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
   int _selectedTab = 0; // 0: Paid, 1: Pending
+  int? _selectedProjectId; // null = All Projects
+  int? _selectedYear; // null = All Years
+  int? _selectedMonth; // null = All Months
+
+  static const List<String> _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final authProvider = context.read<AuthProvider>();
-      if (authProvider.currentUser != null) {
-        context.read<AdvisorIncomeProvider>().fetchAdvisorIncome(authProvider.currentUser!.advisorCode!);
+      _fetchIncome();
+      final projectProvider = context.read<AdvisorProjectProvider>();
+      if (projectProvider.projects.isEmpty) {
+        projectProvider.fetchProjects();
       }
     });
+  }
+
+  Future<void> _fetchIncome() async {
+    final advisorCode =
+        context.read<AuthProvider>().currentUser?.advisorCode ?? '';
+    if (advisorCode.isEmpty) return;
+    await context.read<AdvisorIncomeProvider>().fetchAdvisorIncome(
+      advisorCode,
+      projectId: _selectedProjectId,
+      month: _selectedMonth,
+      year: _selectedYear,
+    );
   }
 
   @override
@@ -47,50 +81,343 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
           ),
         ),
       ),
-      body: incomeProvider.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : incomeProvider.errorMessage != null
-              ? Center(child: Text('Error: ${incomeProvider.errorMessage}'))
-              : RefreshIndicator(
-                  onRefresh: () async {
-                    final authProvider = context.read<AuthProvider>();
-                    final advisorCode = authProvider.currentUser?.advisorCode ?? '';
-                    if (advisorCode.isNotEmpty) {
-                      await incomeProvider.fetchAdvisorIncome(advisorCode);
-                    }
-                  },
-                  child: SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 10),
-                        // Period Selection Tabs
-                        // _buildPeriodTabs(incomeProvider),
-                        // const SizedBox(height: 24),
+      body: Column(
+        children: [
+          _buildFiltersBar(context),
+          Expanded(
+            child: incomeProvider.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : incomeProvider.errorMessage != null
+                    ? Center(child: Text('Error: ${incomeProvider.errorMessage}'))
+                    : RefreshIndicator(
+                        onRefresh: _fetchIncome,
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 10),
 
-                        // Total Earnings Card
-                        _buildSummaryCard(context, incomeProvider),
-                        const SizedBox(height: 32),
+                              // Total Earnings Card
+                              _buildSummaryCard(context, incomeProvider),
+                              const SizedBox(height: 28),
 
-                        // Earnings by Project
-                        _buildSectionHeader(context, "Earning by Project", showViewAll: false),
-                        const SizedBox(height: 16),
-                        _buildProjectTable(context, incomeProvider),
-                        const SizedBox(height: 32),
+                              // Earnings by Project
+                              _buildSectionHeader(context, "Earning by Project", showViewAll: false),
+                              const SizedBox(height: 16),
+                              _buildProjectTable(context, incomeProvider),
+                              if ((incomeProvider.incomeData?.monthlyCommission ?? []).isNotEmpty) ...[
+                                const SizedBox(height: 28),
+                                _buildSectionHeader(context, "Monthly Commission", showViewAll: false),
+                                const SizedBox(height: 16),
+                                _buildMonthlyTable(
+                                  context,
+                                  incomeProvider.incomeData!.monthlyCommission,
+                                ),
+                              ],
+                              const SizedBox(height: 28),
 
-                        // Earnings by Property (Filtered Transactions)
-                        _buildSectionHeader(context, "Recent Transactions", showViewAll: false),
-                        const SizedBox(height: 16),
-                        _buildTransactionTabs(),
-                        const SizedBox(height: 16),
-                        _buildTransactionTable(context, incomeProvider),
-                        const SizedBox(height: 40),
+                              // Earnings by Property (Filtered Transactions)
+                              _buildSectionHeader(context, "Recent Transactions", showViewAll: false),
+                              const SizedBox(height: 16),
+                              _buildTransactionTabs(),
+                              const SizedBox(height: 16),
+                              _buildTransactionTable(context, incomeProvider),
+                              const SizedBox(height: 40),
+                            ],
+                          ),
+                        ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFiltersBar(BuildContext context) {
+    final projectProvider = context.watch<AdvisorProjectProvider>();
+    final incomeProvider = context.watch<AdvisorIncomeProvider>();
+    final cardColor = AppColors.getCardColor(context);
+    final borderColor = AppColors.getBorderColor(context);
+    final textColor = AppColors.getTextColor(context);
+    final currentYear = DateTime.now().year;
+    final years = List<int>.generate(
+      (currentYear - 2000 + 1).clamp(1, 200),
+      (index) => currentYear - index,
+    );
+
+    final Map<int, String> projectMap = {};
+    for (final p in projectProvider.projects) {
+      if (p.id > 0 && p.projectName.trim().isNotEmpty) {
+        projectMap[p.id] = p.projectName.trim();
+      }
+    }
+    for (final pw in incomeProvider.incomeData?.projectWiseCommission ?? []) {
+      if (pw.projectId > 0 &&
+          pw.projectName.trim().isNotEmpty &&
+          !projectMap.containsKey(pw.projectId)) {
+        projectMap[pw.projectId] = pw.projectName.trim();
+      }
+    }
+
+    final int? activeProjectValue =
+        (_selectedProjectId != null && projectMap.containsKey(_selectedProjectId))
+        ? _selectedProjectId
+        : null;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int?>(
+                value: activeProjectValue,
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                style: GoogleFonts.montserrat(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
+                ),
+                items: [
+                  DropdownMenuItem<int?>(
+                    value: null,
+                    child: Text(
+                      'All Projects',
+                      style: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  ...projectMap.entries.map(
+                    (entry) => DropdownMenuItem<int?>(
+                      value: entry.key,
+                      child: Text(
+                        entry.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (val) {
+                  setState(() => _selectedProjectId = val);
+                  _fetchIncome();
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      value: _selectedYear,
+                      isExpanded: true,
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                      items: [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(
+                            'All Years',
+                            style: GoogleFonts.montserrat(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ...years.map(
+                          (year) => DropdownMenuItem<int?>(
+                            value: year,
+                            child: Text(year.toString()),
+                          ),
+                        ),
                       ],
+                      onChanged: (val) {
+                        setState(() => _selectedYear = val);
+                        _fetchIncome();
+                      },
                     ),
                   ),
                 ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      value: _selectedMonth,
+                      isExpanded: true,
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                      items: [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(
+                            'All Months',
+                            style: GoogleFonts.montserrat(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ...List<DropdownMenuItem<int?>>.generate(
+                          12,
+                          (idx) => DropdownMenuItem<int?>(
+                            value: idx + 1,
+                            child: Text(_monthNames[idx]),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        setState(() => _selectedMonth = val);
+                        _fetchIncome();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMonthlyTable(
+    BuildContext context,
+    List<MonthlyCommission> monthly,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.getCardColor(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.getBorderColor(context)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.getBorderColor(context).withValues(alpha: 0.3),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(flex: 3, child: _headerCell("MONTH")),
+                Expanded(
+                  flex: 1,
+                  child: _headerCell("INST.", textAlign: TextAlign.center),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: _headerCell("EARNED", textAlign: TextAlign.right),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: _headerCell("TOTAL", textAlign: TextAlign.right),
+                ),
+              ],
+            ),
+          ),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: monthly.length,
+            separatorBuilder: (_, __) => Divider(
+              height: 1,
+              color: AppColors.getBorderColor(context),
+            ),
+            itemBuilder: (context, index) {
+              final item = monthly[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        item.month,
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Text(
+                        '${item.installmentsCount}',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.montserrat(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        PipHelper.formatPip(item.earnedCommission),
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.montserrat(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        PipHelper.formatPip(item.totalCommission),
+                        textAlign: TextAlign.right,
+                        style: GoogleFonts.montserrat(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 

@@ -165,6 +165,15 @@ class AdminDrawer extends StatelessWidget {
                 ),
                 _buildDrawerItem(
                   context: context,
+                  icon: Icons.military_tech_outlined,
+                  title: 'ACHIEVEMENTS',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.pushNamed(context, '/admin_achievements');
+                  },
+                ),
+                _buildDrawerItem(
+                  context: context,
                   icon: Icons.contact_support_outlined,
                   title: 'CUSTOMER ENQUIRY',
                   onTap: () {

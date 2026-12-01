@@ -1,21 +1,114 @@
 class AdvisorIncomeModel {
   final IncomeSummary summary;
+  final List<MonthlyCommission> monthlyCommission;
+  final List<ProjectWiseCommission> projectWiseCommission;
   final List<IncomeTransaction> transactions;
 
   AdvisorIncomeModel({
     required this.summary,
+    this.monthlyCommission = const [],
+    this.projectWiseCommission = const [],
     required this.transactions,
   });
 
   factory AdvisorIncomeModel.fromJson(Map<String, dynamic> json) {
     final summaryData = json['summary'] ?? {};
+    final List monthlyList = json['monthly_commission'] ?? [];
+    final List projectWiseList = json['project_wise_commission'] ?? [];
     final List transactionsList = json['transactions'] ?? [];
 
     return AdvisorIncomeModel(
-      summary: IncomeSummary.fromJson(summaryData),
-      transactions: transactionsList
-          .map((e) => IncomeTransaction.fromJson(e))
+      summary: IncomeSummary.fromJson(
+        summaryData is Map ? Map<String, dynamic>.from(summaryData) : {},
+      ),
+      monthlyCommission: monthlyList
+          .whereType<Map>()
+          .map((e) => MonthlyCommission.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      projectWiseCommission: projectWiseList
+          .whereType<Map>()
+          .map(
+            (e) => ProjectWiseCommission.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList(),
+      transactions: transactionsList
+          .whereType<Map>()
+          .map((e) => IncomeTransaction.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+    );
+  }
+}
+
+class MonthlyCommission {
+  final String monthKey;
+  final String month;
+  final int monthNum;
+  final int year;
+  final double totalCommission;
+  final double earnedCommission;
+  final double pendingCommission;
+  final int installmentsCount;
+
+  MonthlyCommission({
+    required this.monthKey,
+    required this.month,
+    required this.monthNum,
+    required this.year,
+    required this.totalCommission,
+    required this.earnedCommission,
+    required this.pendingCommission,
+    required this.installmentsCount,
+  });
+
+  factory MonthlyCommission.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic val) =>
+        (num.tryParse(val?.toString() ?? '') ?? 0).toInt();
+    double parseDouble(dynamic val) =>
+        double.tryParse(val?.toString() ?? '') ?? 0.0;
+
+    return MonthlyCommission(
+      monthKey: json['month_key']?.toString() ?? '',
+      month: json['month']?.toString() ?? '',
+      monthNum: parseInt(json['month_num']),
+      year: parseInt(json['year']),
+      totalCommission: parseDouble(json['total_commission']),
+      earnedCommission: parseDouble(json['earned_commission']),
+      pendingCommission: parseDouble(json['pending_commission']),
+      installmentsCount: parseInt(json['installments_count']),
+    );
+  }
+}
+
+class ProjectWiseCommission {
+  final int projectId;
+  final String projectName;
+  final double totalCommission;
+  final double earnedCommission;
+  final double pendingCommission;
+  final int installmentsCount;
+
+  ProjectWiseCommission({
+    required this.projectId,
+    required this.projectName,
+    required this.totalCommission,
+    required this.earnedCommission,
+    required this.pendingCommission,
+    required this.installmentsCount,
+  });
+
+  factory ProjectWiseCommission.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic val) =>
+        (num.tryParse(val?.toString() ?? '') ?? 0).toInt();
+    double parseDouble(dynamic val) =>
+        double.tryParse(val?.toString() ?? '') ?? 0.0;
+
+    return ProjectWiseCommission(
+      projectId: parseInt(json['project_id']),
+      projectName: json['project_name']?.toString().trim() ?? 'Unknown Project',
+      totalCommission: parseDouble(json['total_commission']),
+      earnedCommission: parseDouble(json['earned_commission']),
+      pendingCommission: parseDouble(json['pending_commission']),
+      installmentsCount: parseInt(json['installments_count']),
     );
   }
 }
@@ -43,6 +136,7 @@ class IncomeSummary {
 class IncomeTransaction {
   final int incomeId;
   final int dealId;
+  final int? projectId;
   final int totalSqft;
   final double commissionPerSqft;
   final double totalCommission;
@@ -63,6 +157,7 @@ class IncomeTransaction {
   IncomeTransaction({
     required this.incomeId,
     required this.dealId,
+    this.projectId,
     required this.totalSqft,
     required this.commissionPerSqft,
     required this.totalCommission,
@@ -91,6 +186,9 @@ class IncomeTransaction {
     return IncomeTransaction(
       incomeId: parseInt(json['income_id']),
       dealId: parseInt(json['deal_id']),
+      projectId: json['project_id'] != null
+          ? (num.tryParse(json['project_id'].toString())?.toInt())
+          : null,
       totalSqft: parseInt(json['total_sqft']),
       commissionPerSqft: parseDouble(json['commission_per_sqft']),
       totalCommission: parseDouble(json['total_commission']),

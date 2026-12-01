@@ -552,7 +552,7 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                       children: [
                         _buildSalesRow(
                           context,
-                          'SUSPECTING',
+                          'SUSPECT',
                           data.suspectingLeads.toString(),
                           getPercent(data.suspectingLeads),
                           const Color(0xFF2962FF),
@@ -562,7 +562,7 @@ class _AdminHomeViewState extends State<AdminHomeView> {
                         const SizedBox(height: 16),
                         _buildSalesRow(
                           context,
-                          'PROSPECTING',
+                          'PROSPECT',
                           data.prospectingLeads.toString(),
                           getPercent(data.prospectingLeads),
                           const Color(0xFF448AFF),

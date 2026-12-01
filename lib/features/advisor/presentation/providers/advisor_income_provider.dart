@@ -23,13 +23,25 @@ class AdvisorIncomeProvider extends ChangeNotifier {
     // In a real application, you might trigger a re-fetch with period parameters
   }
 
-  Future<void> fetchAdvisorIncome(String advisorCode) async {
+  Future<void> fetchAdvisorIncome(
+    String advisorCode, {
+    int? projectId,
+    int? month,
+    int? year,
+    String? status,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _incomeData = await repository.getAdvisorIncome(advisorCode);
+      _incomeData = await repository.getAdvisorIncome(
+        advisorCode,
+        projectId: projectId,
+        month: month,
+        year: year,
+        status: status,
+      );
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
@@ -41,6 +53,18 @@ class AdvisorIncomeProvider extends ChangeNotifier {
   // Grouped data for "Earnings by Project" table
   List<ProjectIncomeSummary> get earningsByProject {
     if (_incomeData == null) return [];
+
+    if (_incomeData!.projectWiseCommission.isNotEmpty) {
+      return _incomeData!.projectWiseCommission
+          .map(
+            (p) => ProjectIncomeSummary(
+              projectName: p.projectName,
+              units: p.installmentsCount,
+              totalCommission: p.totalCommission,
+            ),
+          )
+          .toList();
+    }
 
     final Map<String, Set<int>> projectDeals = {};
     final Map<String, double> projectCommission = {};

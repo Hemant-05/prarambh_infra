@@ -111,7 +111,7 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
     
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Generating Excel file...')));
     
-    final stageNames = ['New', 'Suspecting', 'Prospecting', 'Site_Visit', 'Follow_Up', 'Booking', 'Dead', 'Completed'];
+    final stageNames = ['New', 'Suspect', 'Prospect', 'Site_Visit', 'Follow_Up', 'Booking', 'Dead', 'Completed'];
     final prefix = 'Admin_${stageNames[_tabController.index]}';
     
     final success = await ExcelHelper.exportLeadsToExcel(leadsToExport, prefix: prefix);
@@ -207,8 +207,8 @@ class _LeadManagementScreenState extends State<LeadManagementScreen>
                   ),
                   tabs: const [
                     Tab(text: 'New Leads'),
-                    Tab(text: 'Suspecting'),
-                    Tab(text: 'Prospecting'),
+                    Tab(text: 'Suspect'),
+                    Tab(text: 'Prospect'),
                     Tab(text: 'Site Visit'),
                     Tab(text: 'Follow Up'),
                     Tab(text: 'Booking'),

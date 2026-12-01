@@ -25,6 +25,41 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     debugPrint('Firebase background init skipped: $e');
   }
   debugPrint('Background FCM message received: ${message.messageId}');
+
+  // If the backend sends a data-only message (no notification block),
+  // display a local notification so it appears in the system tray.
+  if (message.notification == null && message.data.isNotEmpty) {
+    final title = message.data['title']?.toString() ?? 'Prarambh Infra';
+    final body = message.data['body']?.toString() ?? '';
+    if (title.isNotEmpty || body.isNotEmpty) {
+      final plugin = FlutterLocalNotificationsPlugin();
+      const initSettings = InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(),
+      );
+      await plugin.initialize(settings: initSettings);
+      await plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(_defaultChannel);
+      await plugin.show(
+        id: message.hashCode,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _defaultChannel.id,
+            _defaultChannel.name,
+            channelDescription: _defaultChannel.description,
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+          ),
+        ),
+      );
+    }
+  }
 }
 
 class NotificationService {
@@ -56,6 +91,7 @@ class NotificationService {
 
     try {
       final messaging = FirebaseMessaging.instance;
+      await messaging.setAutoInitEnabled(true);
 
       await messaging.requestPermission(
         alert: true,
@@ -68,6 +104,9 @@ class NotificationService {
         badge: true,
         sound: true,
       );
+
+      final initialToken = await messaging.getToken();
+      debugPrint('FCM Device Token: $initialToken');
 
       FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 

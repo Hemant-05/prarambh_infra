@@ -33,7 +33,7 @@ class UserModel {
       role: json['role'] ?? 'User',
       status: json['status'] ?? 'Active',
       designation: json['designation']?.toString(),
-      advisorCode: json['Advisor_code'],
+      advisorCode: (json['Advisor_code'] ?? json['advisor_code'])?.toString(),
       leaderId: json['leader_id'] is int ? json['leader_id'] : int.tryParse(json['leader_id']?.toString() ?? ''),
       profilePhoto: json['profile_photo'],
     );

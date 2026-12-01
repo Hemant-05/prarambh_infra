@@ -10,6 +10,8 @@ import 'package:prarambh_infra/features/admin/data/repositories/admin_project_re
 import 'package:prarambh_infra/features/admin/data/repositories/admin_recruitment_repository.dart';
 import 'package:prarambh_infra/features/admin/data/repositories/admin_team_repository.dart';
 import 'package:prarambh_infra/features/admin/data/repositories/admin_analytics_repository.dart';
+import 'package:prarambh_infra/features/admin/data/repositories/admin_achievement_repository.dart';
+import 'package:prarambh_infra/features/admin/presentation/providers/admin_achievement_provider.dart';
 import 'package:prarambh_infra/features/admin/presentation/providers/admin_analytics_provider.dart';
 import 'package:prarambh_infra/features/admin/presentation/providers/admin_attendance_provider.dart';
 import 'package:prarambh_infra/features/admin/presentation/providers/admin_contest_provider.dart';
@@ -160,6 +162,8 @@ Future<void> init() async {
   sl.registerLazySingleton(() => AdminBlogRepository(sl()));
   sl.registerFactory(() => AdminEnquiryProvider(sl()));
   sl.registerLazySingleton(() => AdminEnquiryRepository(sl()));
+  sl.registerFactory(() => AdminAchievementProvider(repository: sl()));
+  sl.registerLazySingleton(() => AdminAchievementRepository(apiClient: sl()));
 
   // --- Client Side ---
   sl.registerFactory(() => ClientDashboardProvider(repository: sl()));

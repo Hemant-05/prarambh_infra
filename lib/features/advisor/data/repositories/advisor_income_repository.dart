@@ -6,9 +6,21 @@ class AdvisorIncomeRepository {
 
   AdvisorIncomeRepository({required this.apiClient});
 
-  Future<AdvisorIncomeModel> getAdvisorIncome(String advisorCode) async {
+  Future<AdvisorIncomeModel> getAdvisorIncome(
+    String advisorCode, {
+    int? projectId,
+    int? month,
+    int? year,
+    String? status,
+  }) async {
     try {
-      final response = await apiClient.getAdvisorIncome(advisorCode);
+      final response = await apiClient.getAdvisorIncome(
+        advisorCode,
+        projectId: projectId,
+        month: month,
+        year: year,
+        status: status,
+      );
       if (response['status'] == true) {
         return AdvisorIncomeModel.fromJson(response['data']);
       }

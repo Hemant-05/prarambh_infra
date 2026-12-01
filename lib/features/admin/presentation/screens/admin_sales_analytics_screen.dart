@@ -24,12 +24,39 @@ class AdminSalesAnalyticsScreen extends StatefulWidget {
 
 class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
   String? _selectedProjectId;
+  int? _selectedYear;
+  int? _selectedMonth;
+
+  static const List<String> _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  void _fetchAnalytics() {
+    context.read<AdminAnalyticsProvider>().fetchSalesAnalytics(
+      projectId: _selectedProjectId,
+      month: _selectedMonth,
+      year: _selectedYear,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AdminAnalyticsProvider>().fetchSalesAnalytics();
+      final analyticsProvider = context.read<AdminAnalyticsProvider>();
+      analyticsProvider.fetchSalesAnalytics();
+      analyticsProvider.fetchAdvisorIncomeList();
       final projProvider = context.read<AdminProjectProvider>();
       if (projProvider.projects.isEmpty) {
         projProvider.fetchProjects();
@@ -67,6 +94,39 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
     if (!mounted) return;
     if (!exported) {
       UIHelper.showError(context, 'Failed to generate Excel file.');
+    }
+  }
+
+  Future<void> _exportAdvisorIncome() async {
+    final provider = context.read<AdminAnalyticsProvider>();
+    final records = await provider.fetchExportAdvisorIncomeData();
+    if (!mounted) return;
+
+    if (records == null) {
+      UIHelper.showError(
+        context,
+        provider.exportError ?? 'Failed to export advisor income data.',
+      );
+      return;
+    }
+
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No advisor income data available to export.'),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Generating Advisor Income Excel file...')),
+    );
+
+    final exported = await ExcelHelper.exportAdvisorIncomeToExcel(records);
+    if (!mounted) return;
+    if (!exported) {
+      UIHelper.showError(context, 'Failed to share advisor income Excel file.');
     }
   }
 
@@ -124,6 +184,8 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
                         ? RefreshIndicator(
                             onRefresh: () => provider.fetchSalesAnalytics(
                               projectId: _selectedProjectId,
+                              month: _selectedMonth,
+                              year: _selectedYear,
                             ),
                             child: ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -147,7 +209,7 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
             builder: (context) => const AdminAddLeadDialog(),
           ).then((added) {
             if (added == true) {
-              provider.fetchSalesAnalytics();
+              _fetchAnalytics();
             }
           });
         },
@@ -168,55 +230,153 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
   Widget _buildProjectDropdown(BuildContext context) {
     final projectProvider = context.watch<AdminProjectProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+    final currentYear = DateTime.now().year;
+    final years = List<int>.generate(
+      (currentYear - 2000 + 1).clamp(1, 200),
+      (index) => currentYear - index,
+    );
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: isDark ? Theme.of(context).cardColor : Colors.white,
         border: Border(bottom: BorderSide(color: AppColors.getBorderColor(context))),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Icon(Icons.business_outlined, color: AppColors.getPrimaryBlue(context)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _selectedProjectId,
-                isExpanded: true,
-                hint: Text(
-                  'All Projects',
-                  style: GoogleFonts.montserrat(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.getTextColor(context),
+          Row(
+            children: [
+              Icon(Icons.business_outlined, color: AppColors.getPrimaryBlue(context)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedProjectId,
+                    isExpanded: true,
+                    hint: Text(
+                      'All Projects',
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.getTextColor(context),
+                      ),
+                    ),
+                    icon: const Icon(Icons.arrow_drop_down),
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('All Projects', style: GoogleFonts.montserrat(fontWeight: FontWeight.w600)),
+                      ),
+                      ...projectProvider.projects.map((project) {
+                        return DropdownMenuItem<String>(
+                          value: project.id.toString(),
+                          child: Text(
+                            project.projectName,
+                            style: GoogleFonts.montserrat(fontWeight: FontWeight.w500),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }),
+                    ],
+                    onChanged: (String? newValue) {
+                      setState(() {
+                        _selectedProjectId = newValue;
+                      });
+                      _fetchAnalytics();
+                    },
                   ),
                 ),
-                icon: const Icon(Icons.arrow_drop_down),
-                items: [
-                  DropdownMenuItem<String>(
-                    value: null,
-                    child: Text('All Projects', style: GoogleFonts.montserrat(fontWeight: FontWeight.w600)),
-                  ),
-                  ...projectProvider.projects.map((project) {
-                    return DropdownMenuItem<String>(
-                      value: project.id.toString(),
-                      child: Text(
-                        project.projectName,
-                        style: GoogleFonts.montserrat(fontWeight: FontWeight.w500),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    );
-                  }),
-                ],
-                onChanged: (String? newValue) {
-                  setState(() {
-                    _selectedProjectId = newValue;
-                  });
-                  context.read<AdminAnalyticsProvider>().fetchSalesAnalytics(projectId: newValue);
-                },
               ),
-            ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.getScaffoldColor(context),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.getBorderColor(context)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      value: _selectedYear,
+                      isExpanded: true,
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.getTextColor(context),
+                      ),
+                      items: [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(
+                            'All Years',
+                            style: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        ...years.map(
+                          (year) => DropdownMenuItem<int?>(
+                            value: year,
+                            child: Text(year.toString()),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        setState(() => _selectedYear = val);
+                        _fetchAnalytics();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.getScaffoldColor(context),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.getBorderColor(context)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      value: _selectedMonth,
+                      isExpanded: true,
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.getTextColor(context),
+                      ),
+                      items: [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(
+                            'All Months',
+                            style: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        ...List<DropdownMenuItem<int?>>.generate(
+                          12,
+                          (idx) => DropdownMenuItem<int?>(
+                            value: idx + 1,
+                            child: Text(_monthNames[idx]),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        setState(() => _selectedMonth = val);
+                        _fetchAnalytics();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -233,7 +393,7 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 24),
           ElevatedButton(
-            onPressed: () => context.read<AdminAnalyticsProvider>().fetchSalesAnalytics(projectId: _selectedProjectId),
+            onPressed: _fetchAnalytics,
             child: const Text('Retry'),
           )
         ],
@@ -242,10 +402,18 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
   }
 
   Widget _buildMainContent(BuildContext context, SalesAnalyticsModel data) {
+    final provider = context.watch<AdminAnalyticsProvider>();
     return RefreshIndicator(
-      onRefresh: () => context.read<AdminAnalyticsProvider>().fetchSalesAnalytics(
+      onRefresh: () async {
+        await Future.wait([
+          provider.fetchSalesAnalytics(
             projectId: _selectedProjectId,
+            month: _selectedMonth,
+            year: _selectedYear,
           ),
+          provider.fetchAdvisorIncomeList(),
+        ]);
+      },
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         physics: const AlwaysScrollableScrollPhysics(
@@ -272,6 +440,8 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
           _buildSectionHeader("TOP PERFORMERS"),
           const SizedBox(height: 16),
           _buildTopAdvisorsList(data.topAdvisors),
+          const SizedBox(height: 30),
+          _buildAdvisorIncomeSection(context, provider),
           const SizedBox(height: 40),
         ],
       ),
@@ -752,6 +922,245 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildAdvisorIncomeSection(
+    BuildContext context,
+    AdminAnalyticsProvider provider,
+  ) {
+    final primaryBlue = AppColors.getPrimaryBlue(context);
+    final records = provider.advisorIncomeRecords;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: _buildSectionHeader("ADVISORS INCOME")),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              onPressed: provider.isExportingAdvisorIncome
+                  ? null
+                  : _exportAdvisorIncome,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primaryBlue,
+                side: BorderSide(color: primaryBlue.withValues(alpha: 0.4)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              icon: provider.isExportingAdvisorIncome
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: primaryBlue,
+                      ),
+                    )
+                  : const Icon(Icons.download_outlined, size: 16),
+              label: Text(
+                provider.isExportingAdvisorIncome ? 'Exporting...' : 'Export',
+                style: GoogleFonts.montserrat(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (provider.isLoadingAdvisorIncome && records.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.getCardColor(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.getBorderColor(context)),
+            ),
+            child: const Center(child: CircularProgressIndicator()),
+          )
+        else if (provider.advisorIncomeError != null && records.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.getCardColor(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.getBorderColor(context)),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  provider.advisorIncomeError!,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.montserrat(
+                    fontSize: 12,
+                    color: Colors.redAccent,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => provider.fetchAdvisorIncomeList(),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          )
+        else if (records.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.getCardColor(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.getBorderColor(context)),
+            ),
+            child: Center(
+              child: Text(
+                'No advisor income data available',
+                style: GoogleFonts.montserrat(
+                  fontSize: 13,
+                  color: AppColors.getSecondaryTextColor(context),
+                ),
+              ),
+            ),
+          )
+        else
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.getCardColor(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.getBorderColor(context)),
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: records.length,
+              separatorBuilder: (_, __) => Divider(
+                height: 1,
+                color: AppColors.getBorderColor(context),
+              ),
+              itemBuilder: (context, index) {
+                final raw = records[index];
+                final item = raw is Map
+                    ? Map<String, dynamic>.from(raw)
+                    : <String, dynamic>{};
+                final advisorName =
+                    (item['advisor_name']?.toString().trim().isNotEmpty ??
+                        false)
+                    ? item['advisor_name'].toString().trim()
+                    : 'Unknown Advisor';
+                final advisorCode =
+                    item['advisor_code']?.toString().trim() ?? '';
+                final projectName =
+                    item['project_name']?.toString().trim() ?? '';
+                final unitNumber = item['unit_number']?.toString().trim() ?? '';
+                final status = item['status']?.toString().trim() ?? 'Pending';
+                final createdAt =
+                    item['created_at']?.toString().split(' ').first ?? '';
+                final commission =
+                    double.tryParse(
+                      item['total_commission']?.toString() ?? '0',
+                    ) ??
+                    0.0;
+                final isPaid = status.toLowerCase() == 'paid';
+                final statusColor = isPaid ? Colors.green : Colors.orange;
+
+                final subtitleParts = <String>[
+                  if (advisorCode.isNotEmpty) advisorCode,
+                  if (projectName.isNotEmpty)
+                    unitNumber.isNotEmpty
+                        ? '$projectName (Unit $unitNumber)'
+                        : projectName,
+                  if (createdAt.isNotEmpty) createdAt,
+                ];
+
+                return ListTile(
+                  onTap: advisorCode.isEmpty
+                      ? null
+                      : () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  AdvisorProfileScreen(advisorId: advisorCode),
+                            ),
+                          );
+                        },
+                  leading: CircleAvatar(
+                    backgroundColor: primaryBlue.withValues(alpha: 0.1),
+                    child: Text(
+                      advisorName[0].toUpperCase(),
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        color: primaryBlue,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    advisorName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  subtitle: Text(
+                    subtitleParts.join(' • '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.montserrat(
+                      fontSize: 11,
+                      color: AppColors.getSecondaryTextColor(context),
+                    ),
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        PipHelper.formatPip(commission),
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: isPaid ? Colors.green : primaryBlue,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          status,
+                          style: GoogleFonts.montserrat(
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 

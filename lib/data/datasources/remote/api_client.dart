@@ -617,6 +617,12 @@ abstract class ApiClient {
     @Path("advisorCode") String advisorCode,
   );
 
+  @GET("/achievements/all")
+  Future<dynamic> getAllAchievements();
+
+  @POST("/achievements/add")
+  Future<dynamic> addAchievement(@Body() Map<String, dynamic> body);
+
   @POST("/evaluate-level/{id}")
   Future<dynamic> evaluateLevel(@Path("id") String id);
 
@@ -634,8 +640,10 @@ abstract class ApiClient {
   // ==========================================
   @GET("/admin/sales-analytics")
   Future<dynamic> getAdminSalesAnalytics(
-    @Query("project_id") String? projectId,
-  );
+    @Query("project_id") String? projectId, {
+    @Query("month") int? month,
+    @Query("year") int? year,
+  });
 
   @GET("/admin/dashboard")
   Future<dynamic> getAdminDashboard(@Query("project_id") String? projectId);
@@ -757,7 +765,13 @@ abstract class ApiClient {
   // 18. Income & Installments
   // ==========================================
   @GET("/income/advisor/{advisorCode}")
-  Future<dynamic> getAdvisorIncome(@Path("advisorCode") String advisorCode);
+  Future<dynamic> getAdvisorIncome(
+    @Path("advisorCode") String advisorCode, {
+    @Query("project_id") int? projectId,
+    @Query("month") int? month,
+    @Query("year") int? year,
+    @Query("status") String? status,
+  });
 
   @GET("/income/analytics")
   Future<dynamic> getIncomeAnalytics();

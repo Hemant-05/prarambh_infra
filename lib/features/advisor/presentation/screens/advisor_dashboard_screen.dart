@@ -858,14 +858,14 @@ class _AdvisorDashboardScreenState extends State<AdvisorDashboardScreen> {
           _buildSalesCard(
             context,
             sales.suspecting.toString(),
-            'SUSPECTING',
+            'SUSPECT',
             const Color(0xFF6366F1),
             onTap: () => _navigateToSalesPipeline(0),
           ),
           _buildSalesCard(
             context,
             sales.prospecting.toString(),
-            'PROSPECTING',
+            'PROSPECT',
             const Color(0xFF3B82F6), // Blue
             onTap: () => _navigateToSalesPipeline(1),
           ),

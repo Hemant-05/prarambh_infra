@@ -74,6 +74,8 @@ import 'features/admin/presentation/providers/admin_enquiry_provider.dart';
 import 'features/admin/presentation/screens/admin_blogs_screen.dart';
 import 'features/admin/presentation/screens/add_blog_screen.dart';
 import 'features/admin/presentation/providers/admin_analytics_provider.dart';
+import 'features/admin/presentation/providers/admin_achievement_provider.dart';
+import 'features/admin/presentation/screens/admin_achievements_screen.dart';
 import 'features/admin/presentation/screens/admin_sales_analytics_screen.dart';
 import 'features/admin/presentation/screens/admin_enquiries_screen.dart';
 
@@ -146,6 +148,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => di.sl<AdminBlogProvider>()),
         ChangeNotifierProvider(create: (_) => di.sl<AdminEnquiryProvider>()),
         ChangeNotifierProvider(create: (_) => di.sl<AdminAnalyticsProvider>()),
+        ChangeNotifierProvider(create: (_) => di.sl<AdminAchievementProvider>()),
         ChangeNotifierProvider(create: (_) => di.sl<InstallmentProvider>()),
       ],
       child: MaterialApp(
@@ -314,6 +317,7 @@ class MyApp extends StatelessWidget {
       '/add_blog': (context) => const AddBlogScreen(),
       '/admin_enquiries': (context) => const AdminEnquiriesScreen(),
       '/admin_sales_analytics': (context) => const AdminSalesAnalyticsScreen(),
+      '/admin_achievements': (context) => const AdminAchievementsScreen(),
     };
   }
 }

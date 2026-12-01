@@ -3142,11 +3142,11 @@ Please feel free to contact us for more information.""";
                       items: const [
                         DropdownMenuItem(
                           value: 'prospecting',
-                          child: Text('Prospecting (Recommended)'),
+                          child: Text('Prospect (Recommended)'),
                         ),
                         DropdownMenuItem(
                           value: 'suspecting',
-                          child: Text('Suspecting'),
+                          child: Text('Suspect'),
                         ),
                         DropdownMenuItem(
                           value: 'follow up',
@@ -4435,7 +4435,7 @@ Please feel free to contact us for more information.""";
                     ),
                   ),
                   child: const Text(
-                    "Move to Prospecting",
+                    "Move to Prospect",
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 16,

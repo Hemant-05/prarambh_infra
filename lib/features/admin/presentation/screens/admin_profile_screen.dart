@@ -266,6 +266,21 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                             MaterialPageRoute(builder: (c) => const EditAdminProfileScreen()),
                           ),
                         ),
+                        Divider(
+                          height: 1,
+                          color: Colors.grey.withValues(alpha: 0.15),
+                        ),
+                        _buildActionTile(
+                          icon: Icons.military_tech_outlined,
+                          title: 'Advisor Achievements',
+                          subtitle: 'View and add advisor achievements',
+                          color: Colors.amber.shade700,
+                          isDark: isDark,
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            '/admin_achievements',
+                          ),
+                        ),
                       ],
                     ),
                   ),

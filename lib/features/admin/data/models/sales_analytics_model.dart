@@ -149,8 +149,8 @@ class FunnelStageData {
     switch (stage.toLowerCase()) {
       case 'pending_verification': return 'PENDING APPROVAL';
       case 'sus suspecting':
-      case 'suspecting': return 'SUSPECTING';
-      case 'prospecting': return 'PROSPECTING';
+      case 'suspecting': return 'SUSPECT';
+      case 'prospecting': return 'PROSPECT';
       case 'site_visit':
       case 'site visit': return 'SITE VISIT';
       case 'closed':
