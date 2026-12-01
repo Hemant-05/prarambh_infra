@@ -30,8 +30,8 @@ class AdminAdvisorProvider extends ChangeNotifier with ErrorHandlerMixin {
     setError(null);
     try {
       final results = await Future.wait([
-        repository.getAllAdvisors(status: 'pending'),
-        repository.getAllAdvisors(status: 'reviewing'),
+        repository.getAllAdvisors(status: 'Pending'),
+        repository.getAllAdvisors(status: 'Reviewing'),
       ]);
       _advisors = results[0];
       _reviewingAdvisors = results[1];

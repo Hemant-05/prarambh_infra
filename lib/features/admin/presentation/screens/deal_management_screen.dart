@@ -22,6 +22,7 @@ import 'advisor_profile_screen.dart' as admin;
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/widgets/full_screen_image_viewer.dart';
 import '../../../../core/widgets/property_browser_sheet.dart';
+import '../../../../core/widgets/site_visit_photo_card.dart';
 import 'package:prarambh_infra/core/utils/pip_helper.dart';
 
 class DealManagementScreen extends StatefulWidget {
@@ -48,12 +49,6 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
   String _tokenPaymentMode = 'online';
   String _tokenDate = 'Select Date';
   List<Map<String, dynamic>> _installments = [];
-
-  bool _isTokenAmountLocked = false;
-  bool _isTokenDateLocked = false;
-  bool _isTokenPaymentModeLocked = false;
-  bool _isPaymentPlanLocked = false;
-  bool _isTotalAmountLocked = false;
 
   UnitModel? _unit;
   ProjectModel? _selectedProject;
@@ -130,18 +125,11 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
 
   void _initData() {
     _selectedUnitId = widget.deal.unitId.toString();
-    // Only lock fields if they have meaningful data AND the deal is somewhat finalized
-    // For now, let's keep them editable if the deal is not verified
-    bool isClosed = widget.deal.dealStatus.toLowerCase() == 'closed';
-    bool isVerified = widget.deal.dealStatus.toLowerCase() == 'verified' || isClosed;
 
     double rawToken = double.tryParse(widget.deal.tokenAmount ?? '') ?? 0;
     _tokenAmountCtrl.text = rawToken > 0
         ? (rawToken / 1000).toStringAsFixed(rawToken % 1000 == 0 ? 0 : 2)
         : '';
-    if (rawToken > 0 && isVerified) {
-      _isTokenAmountLocked = true;
-    }
 
     _tokenPaymentMode = (widget.deal.tokenPaymentMode ?? 'online')
         .toLowerCase();
@@ -151,53 +139,41 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
       _tokenPaymentMode = 'online';
     }
 
-    if (isVerified &&
-        (widget.deal.tokenPaymentMode?.isNotEmpty ?? false) &&
-        _tokenPaymentMode != 'online') {
-      _isTokenPaymentModeLocked = true;
-    }
-
-    if (widget.deal.tokenDate != null &&
-        widget.deal.tokenDate!.isNotEmpty &&
-        isVerified) {
+    if (widget.deal.tokenDate != null && widget.deal.tokenDate!.isNotEmpty) {
       _tokenDate = widget.deal.tokenDate!;
-      _isTokenDateLocked = true;
     }
 
     double rawTotal = double.tryParse(widget.deal.paymentAmount ?? '') ?? 0;
     _totalAmountCtrl.text = rawTotal > 0
         ? (rawTotal / 1000).toStringAsFixed(rawTotal % 1000 == 0 ? 0 : 2)
         : '';
-    if (rawTotal > 0 && isVerified) {
-      _isTotalAmountLocked = true;
-    }
 
     if (widget.deal.paymentPlan != null &&
         _plans.contains(widget.deal.paymentPlan)) {
       _selectedPlan = widget.deal.paymentPlan!;
-      if (isVerified) _isPaymentPlanLocked = true;
     } else if (widget.isReraApproved) {
       _selectedPlan = '100% Upfront (RERA Approved)';
-      _isPaymentPlanLocked = true;
     }
 
     if (widget.deal.installments.isNotEmpty) {
       _installments = widget.deal.installments
-          .map((i) => {
-                'id': i['id'],
-                'date': i['due_date'],
-                'amount': i['amount'],
-                'status': i['status'],
-              })
+          .map((raw) {
+            final i = Map<String, dynamic>.from(raw as Map);
+            final rawDate = (i['date'] ?? i['due_date'] ?? '').toString().trim();
+            final amountVal = double.tryParse(i['amount']?.toString() ?? '') ?? 0;
+            String percentStr = i['percent']?.toString().trim() ?? '';
+            if (percentStr.isEmpty && rawTotal > 0 && amountVal > 0) {
+              percentStr = '${((amountVal / rawTotal) * 100).round()}%';
+            }
+            return {
+              if (i['id'] != null) 'id': i['id'],
+              'date': rawDate.isNotEmpty ? rawDate : 'Select Date',
+              'amount': i['amount']?.toString() ?? '0',
+              'status': i['status']?.toString() ?? 'Pending',
+              'percent': percentStr,
+            };
+          })
           .toList();
-    }
-
-    if (isClosed) {
-      _isTokenAmountLocked = true;
-      _isTokenDateLocked = true;
-      _isTokenPaymentModeLocked = true;
-      _isPaymentPlanLocked = true;
-      _isTotalAmountLocked = true;
     }
   }
 
@@ -320,15 +296,13 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
     int paidCount = _installments.where((i) => i['status'] == 'Paid').length;
     bool isFullyPaid =
         _installments.isNotEmpty && paidCount == _installments.length;
-    String overallStatus = isFullyPaid ? 'Complete' : 'Pending';
+    String overallStatus = isFullyPaid ? 'Booked Plot' : 'Pending';
 
     bool isTokenTaken =
         (activeDeal.tokenAmount != null &&
             activeDeal.tokenAmount!.isNotEmpty &&
             (double.tryParse(activeDeal.tokenAmount!) ?? 0) > 0) ||
         (double.tryParse(_tokenAmountCtrl.text) ?? 0) > 0;
-
-    bool isClosed = activeDeal.dealStatus.toLowerCase() == 'closed';
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -369,7 +343,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
           child: Consumer<AdminDealProvider>(
             builder: (context, provider, child) {
               return ElevatedButton(
-                onPressed: (provider.isSaving || isClosed)
+                onPressed: provider.isSaving
                     ? null
                     : () async {
                         if (_installments.isNotEmpty &&
@@ -426,7 +400,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
 
                         if (success && mounted) {
                           if (mounted) {
-                            if (!isClosed && (isTokenTaken || isFullyPaid) &&
+                            if ((isTokenTaken || isFullyPaid) &&
                                 activeDeal.dealStatus != 'verified') {
                               final now = DateFormat(
                                 'yyyy-MM-dd HH:mm',
@@ -623,9 +597,8 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                   Icons.apartment_outlined,
                   primaryBlue,
                 ),
-                if (!isClosed)
-                  TextButton.icon(
-                    onPressed: _showUnitSelectionDialog,
+                TextButton.icon(
+                  onPressed: _showUnitSelectionDialog,
                   icon: Icon(Icons.swap_horiz, color: primaryBlue, size: 20),
                   label: Text(
                     "Change Unit",
@@ -778,36 +751,15 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                         Icons.image_outlined,
                         primaryBlue,
                       ),
-                      InkWell(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => FullScreenImageViewer(
-                                imageUrl: matched.first.siteVisitPhoto,
-                                heroTag:
-                                    'admin_deal_site_visit_${activeDeal.id}',
-                              ),
-                            ),
-                          );
-                        },
-                        child: Hero(
-                          tag: 'admin_deal_site_visit_${activeDeal.id}',
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 24),
-                            width: double.infinity,
-                            height: 200,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.grey.shade200),
-                              image: DecorationImage(
-                                image: NetworkImage(
-                                  matched.first.siteVisitPhoto,
-                                ),
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: SiteVisitPhotoCard(
+                          imageUrl: matched.first.siteVisitPhoto,
+                          latitude: matched.first.siteVisitLatitude,
+                          longitude: matched.first.siteVisitLongitude,
+                          datetime: matched.first.siteVisitDatetime,
+                          heroTag: 'admin_deal_site_visit_${activeDeal.id}',
+                          height: 210,
                         ),
                       ),
                     ],
@@ -851,28 +803,13 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                         ),
                       ),
                       const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: primaryBlue.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          "1 PIP = ₹1,000",
-                          style: GoogleFonts.montserrat(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: primaryBlue,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _tokenAmountCtrl,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    enabled: !_isTokenAmountLocked,
+                    enabled: true,
                     onChanged: (v) => setState(() {}),
                     style: GoogleFonts.montserrat(
                       fontWeight: FontWeight.bold,
@@ -892,9 +829,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                         fontSize: 12,
                         color: Colors.grey,
                       ),
-                      helperText: (double.tryParse(_tokenAmountCtrl.text) ?? 0) > 0
-                          ? "Equivalent: ₹${NumberFormat('#,##,###').format(((double.tryParse(_tokenAmountCtrl.text) ?? 0) * 1000).toInt())}"
-                          : "Enter token amount in PIP points",
+                      helperText: "Enter token amount in PIP points",
                       helperStyle: GoogleFonts.montserrat(
                         fontSize: 11,
                         color: Colors.grey[600],
@@ -957,10 +892,8 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                                     ),
                                   )
                                   .toList(),
-                              onChanged: _isTokenPaymentModeLocked
-                                  ? null
-                                  : (v) =>
-                                        setState(() => _tokenPaymentMode = v!),
+                              onChanged: (v) =>
+                                  setState(() => _tokenPaymentMode = v!),
                             ),
                           ],
                         ),
@@ -1103,9 +1036,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                           fontSize: 12,
                           color: Colors.grey,
                         ),
-                        helperText: (double.tryParse(_totalAmountCtrl.text) ?? 0) > 0
-                            ? "Equivalent: ₹${NumberFormat('#,##,###').format(((double.tryParse(_totalAmountCtrl.text) ?? 0) * 1000).toInt())}"
-                            : "Enter total value in PIP points",
+                        helperText: "Enter total value in PIP points",
                         helperStyle: GoogleFonts.montserrat(
                           fontSize: 11,
                           color: Colors.grey[600],
@@ -1155,12 +1086,10 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                             ),
                           )
                           .toList(),
-                      onChanged: (widget.isReraApproved || _isPaymentPlanLocked)
-                          ? null
-                          : (val) {
-                              setState(() => _selectedPlan = val!);
-                              _generateInstallments();
-                            },
+                      onChanged: (val) {
+                        setState(() => _selectedPlan = val!);
+                        _generateInstallments();
+                      },
                     ),
                   ],
                 ),
@@ -1232,7 +1161,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                             ),
                             const SizedBox(height: 6),
                             InkWell(
-                              onTap: (isPaid || isClosed) ? null : () => _pickDate('installment', idx),
+                              onTap: () => _pickDate('installment', idx),
                               child: Row(
                                 children: [
                                   Icon(
@@ -1275,15 +1204,13 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                             child: Switch(
                               value: isPaid,
                               activeThumbColor: Colors.green,
-                              onChanged: (isPaid || isClosed)
-                                  ? null
-                                  : (val) {
-                                      setState(
-                                        () => _installments[idx]['status'] = val
-                                            ? 'Paid'
-                                            : 'Pending',
-                                      );
-                                    },
+                              onChanged: (val) {
+                                setState(
+                                  () => _installments[idx]['status'] = val
+                                      ? 'Paid'
+                                      : 'Pending',
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -1322,16 +1249,15 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                           letterSpacing: 1,
                         ),
                       ),
-                      if (!isClosed)
-                        _buildCircleAction(
-                          Icons.add,
+                      _buildCircleAction(
+                        Icons.add,
+                        primaryBlue,
+                        onTap: () => _showAddNoteDialog(
                           primaryBlue,
-                          onTap: () => _showAddNoteDialog(
-                            primaryBlue,
-                            textColor,
-                            cardColor,
-                          ),
+                          textColor,
+                          cardColor,
                         ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -2083,9 +2009,9 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                             Expanded(
                               child: _buildInfoItem(
                                 'Slab Rate',
-                                PipHelper.formatPip(double.tryParse(profile.slab) ?? 0),
+                                (profile.slab),
                                 textColor,
-                                icon: Icons.percent,
+                                icon: Icons.currency_rupee_sharp,
                               ),
                             ),
                           ],
@@ -2282,7 +2208,7 @@ class _DealManagementScreenState extends State<DealManagementScreen> {
                         const SizedBox(height: 2),
                         Text(
                           isFullyPaid
-                              ? "All payments verified & Booking complete"
+                              ? "All payments verified & Plot Booked"
                               : "Awaiting final documentation",
                           style: GoogleFonts.montserrat(
                             fontSize: 10,

@@ -256,7 +256,7 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
         children: [
           _buildSummaryCards(data.summary),
           const SizedBox(height: 30),
-          _buildSectionHeader("REVENUE TREND (MONTHLY)"),
+          _buildSectionHeader("COMMISSION TREND (MONTHLY)"),
           const SizedBox(height: 16),
           _buildMonthlyBarChart(data.barChartMonthly),
           const SizedBox(height: 30),
@@ -297,7 +297,7 @@ class _AdminSalesAnalyticsScreenState extends State<AdminSalesAnalyticsScreen> {
           children: [
             Expanded(
               child: _buildSummaryCard(
-                "TOTAL REVENUE",
+                "TOTAL COMMISSION",
                 "₹${_formatCurrency(summary.totalRevenue)}",
                 Icons.account_balance_wallet,
                 Colors.blue,

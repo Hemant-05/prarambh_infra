@@ -45,11 +45,17 @@ class RecruitmentDashboardModel {
 
     if (allAdvisorsJson != null && allAdvisorsJson.isNotEmpty) {
       for (final raw in allAdvisorsJson) {
-        if (raw is Map<String, dynamic>) {
-          final person = RecruitedPersonModel.fromJson(raw);
+        if (raw is Map) {
+          final person = RecruitedPersonModel.fromJson(
+            Map<String, dynamic>.from(raw),
+          );
           if (!isNonAdmin(person)) continue;
-          final key = person.id.isNotEmpty ? person.id : person.advisorCode;
-          // Prefer full record from /advisor/all or merge cleanly
+          final key = person.id.isNotEmpty
+              ? person.id
+              : (person.advisorCode.isNotEmpty
+                    ? person.advisorCode
+                    : '${person.name}_${person.email}');
+          // Prefer full record from /recruitment/dashboard or /advisor/all
           byKey.putIfAbsent(key, () => person);
         }
       }
@@ -142,12 +148,17 @@ class RecruitedPersonModel {
     return RecruitedPersonModel(
       id: json['id']?.toString() ?? '',
       name: n,
-      email: json['email'] ?? '',
-      phone: json['phone'] ?? '',
-      designation: json['designation'] ?? 'Advisor',
-      advisorCode: json['Advisor_code'] ?? '',
-      joinedDate: json['joined_date'] ?? json['created_at']?.toString().split(' ')[0] ?? '',
-      status: json['status'] ?? 'Pending',
+      email: json['email']?.toString() ?? '',
+      phone: json['phone']?.toString() ?? '',
+      designation: json['designation']?.toString() ?? 'Advisor',
+      advisorCode:
+          (json['Advisor_code'] ?? json['advisor_code'] ?? '').toString(),
+      joinedDate:
+          (json['joined_date'] ??
+                  json['created_at']?.toString().split(' ').first.split('T').first ??
+                  '')
+              .toString(),
+      status: json['status']?.toString() ?? 'Pending',
       initials: computedInitials,
     );
   }

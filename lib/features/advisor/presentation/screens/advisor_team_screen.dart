@@ -501,6 +501,12 @@ class _AdvisorTeamScreenState extends State<AdvisorTeamScreen>
     final cardColor = Theme.of(context).cardColor;
     final textColor = Theme.of(context).textTheme.bodyLarge?.color;
     final secondaryTextColor = Theme.of(context).textTheme.bodySmall?.color;
+    final statusLower = node.status.trim().toLowerCase();
+    final bool isGreyedOut =
+        !isRoot &&
+        (statusLower == 'suspended' ||
+            statusLower == 'inactive' ||
+            statusLower == 'terminated');
 
     String initials = '?';
     final parts = node.fullName
@@ -520,7 +526,9 @@ class _AdvisorTeamScreenState extends State<AdvisorTeamScreen>
             ? Colors.amber
             : isOnPath
                 ? Colors.green
-                : (isRoot ? blue : blue.withOpacity(0.25));
+                : isGreyedOut
+                    ? Colors.grey.shade500
+                    : (isRoot ? blue : blue.withOpacity(0.25));
 
     final double borderWidth = isActiveMatch
         ? 3.0
@@ -528,7 +536,11 @@ class _AdvisorTeamScreenState extends State<AdvisorTeamScreen>
 
     final Color accentColor = isActiveMatch
         ? Colors.orange
-        : (isMatch ? Colors.amber : (isOnPath ? Colors.green : blue));
+        : (isMatch
+            ? Colors.amber
+            : (isOnPath
+                ? Colors.green
+                : (isGreyedOut ? Colors.grey.shade600 : blue)));
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
@@ -537,7 +549,9 @@ class _AdvisorTeamScreenState extends State<AdvisorTeamScreen>
       decoration: BoxDecoration(
         color: isRoot
             ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF0F4FF))
-            : cardColor,
+            : isGreyedOut
+                ? (isDark ? Colors.grey.shade800 : Colors.grey.shade300)
+                : cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor, width: borderWidth),
         boxShadow: [

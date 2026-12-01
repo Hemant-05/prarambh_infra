@@ -682,6 +682,12 @@ class _TeamManagementScreenState extends State<TeamManagementScreen>
     required bool isOnPath,
   }) {
     final bool isRoot = node.id == 'root';
+    final statusLower = node.status.trim().toLowerCase();
+    final bool isGreyedOut =
+        !isRoot &&
+        (statusLower == 'suspended' ||
+            statusLower == 'inactive' ||
+            statusLower == 'terminated');
 
     String initials = '?';
     final String trimmed = node.name.trim();
@@ -698,7 +704,9 @@ class _TeamManagementScreenState extends State<TeamManagementScreen>
             ? Colors.amber
             : isOnPath
                 ? Colors.green
-                : (isRoot ? blue : blue.withOpacity(0.25));
+                : isGreyedOut
+                    ? Colors.grey.shade500
+                    : (isRoot ? blue : blue.withOpacity(0.25));
 
     final double borderWidth = isActiveMatch
         ? 3.0
@@ -706,7 +714,11 @@ class _TeamManagementScreenState extends State<TeamManagementScreen>
 
     final Color accentColor = isActiveMatch
         ? Colors.orange
-        : (isMatch ? Colors.amber : (isOnPath ? Colors.green : blue));
+        : (isMatch
+            ? Colors.amber
+            : (isOnPath
+                ? Colors.green
+                : (isGreyedOut ? Colors.grey.shade600 : blue)));
 
     return GestureDetector(
       onTap: isRoot
@@ -724,7 +736,9 @@ class _TeamManagementScreenState extends State<TeamManagementScreen>
         decoration: BoxDecoration(
           color: isRoot
               ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF0F4FF))
-              : (isDark ? Colors.grey[900] : Colors.white),
+              : isGreyedOut
+                  ? (isDark ? Colors.grey.shade800 : Colors.grey.shade300)
+                  : (isDark ? Colors.grey[900] : Colors.white),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: borderColor, width: borderWidth),
           boxShadow: [

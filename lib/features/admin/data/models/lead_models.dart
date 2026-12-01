@@ -14,6 +14,9 @@ class LeadModel {
   final bool keyDecisionMaker; // 1 or 0 -> Yes/No
   final bool isPriority;
   final String siteVisitPhoto;
+  final double? siteVisitLatitude;
+  final double? siteVisitLongitude;
+  final String siteVisitDatetime;
   final String stage;
   final int propertyId; // Project ID
   final int unitId;     // Unit ID
@@ -34,6 +37,7 @@ class LeadModel {
     required this.clientOccupation, required this.leadCategory, required this.leadPotential,
     required this.clientAddress, required this.ownsHouse, required this.annualIncome,
     required this.keyDecisionMaker, required this.isPriority, required this.siteVisitPhoto,
+    this.siteVisitLatitude, this.siteVisitLongitude, this.siteVisitDatetime = '',
     required this.stage, required this.propertyId, required this.unitId, required this.callOutCome,
     required this.reason, required this.notes, required this.reminder,
     required this.meetingPoint, required this.communicationAttempt,
@@ -75,6 +79,13 @@ class LeadModel {
         if (rawPhoto.startsWith('http')) return rawPhoto;
         return "https://workiees.com/${rawPhoto.startsWith('/') ? rawPhoto.substring(1) : rawPhoto}";
       })(),
+      siteVisitLatitude: double.tryParse(
+        (json['site_visit_latitude'] ?? json['latitude'] ?? '').toString(),
+      ),
+      siteVisitLongitude: double.tryParse(
+        (json['site_visit_longitude'] ?? json['longitude'] ?? '').toString(),
+      ),
+      siteVisitDatetime: json['site_visit_datetime']?.toString() ?? '',
 
       stage: (json['stage'] == null || json['stage'].toString().isEmpty) ? 'suspecting' : json['stage'].toString(),
 
@@ -110,6 +121,9 @@ class LeadModel {
       'key_decision_maker': keyDecisionMaker,
       'is_priority': isPriority,
       'site_visit_photo': siteVisitPhoto,
+      'site_visit_latitude': siteVisitLatitude,
+      'site_visit_longitude': siteVisitLongitude,
+      'site_visit_datetime': siteVisitDatetime,
       'stage': stage,
       'property_id': propertyId,
       'unit_id': unitId,

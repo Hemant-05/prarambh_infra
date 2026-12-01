@@ -33,14 +33,22 @@ class AdminRecruitmentProvider extends ChangeNotifier with ErrorHandlerMixin {
       final results = await Future.wait([
         repository.getDashboard(),
         repository.getAllAdvisors(),
-        repository.getAllAdvisors(status: 'suspended'),
-        repository.getAllAdvisors(status: 'inactive'),
+        repository.getAllAdvisors(status: 'Active'),
+        repository.getAllAdvisors(status: 'Pending'),
+        repository.getAllAdvisors(status: 'Reviewing'),
+        repository.getAllAdvisors(status: 'Inactive'),
+        repository.getAllAdvisors(status: 'Suspended'),
+        repository.exportRecruitmentData().catchError((_) => <dynamic>[]),
       ]);
       final rawDashboard = results[0] as Map<String, dynamic>;
       final rawAllAdvisors = <dynamic>[
         ...(results[1] as List<dynamic>),
         ...(results[2] as List<dynamic>),
         ...(results[3] as List<dynamic>),
+        ...(results[4] as List<dynamic>),
+        ...(results[5] as List<dynamic>),
+        ...(results[6] as List<dynamic>),
+        ...(results[7] as List<dynamic>),
       ];
       _dashboardData = RecruitmentDashboardModel.fromJson(
         rawDashboard,

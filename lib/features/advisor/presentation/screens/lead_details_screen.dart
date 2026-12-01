@@ -15,6 +15,8 @@ import 'package:dio/dio.dart';
 import 'package:prarambh_infra/core/utils/image_picker_helper.dart';
 import 'package:prarambh_infra/core/utils/file_download_helper.dart';
 import 'package:prarambh_infra/core/widgets/property_browser_sheet.dart';
+import 'package:prarambh_infra/core/widgets/site_visit_camera_screen.dart';
+import 'package:prarambh_infra/core/widgets/site_visit_photo_card.dart';
 
 import 'package:prarambh_infra/features/advisor/utils/token_receipt_generator.dart';
 import '../../../../core/utils/ui_helper.dart';
@@ -67,6 +69,7 @@ class _LeadDetailsScreenState extends State<LeadDetailsScreen> {
   int? selectedUnitId; // New field for Unit ID
   String? visitDate;
   String? meetingPoint;
+  String? _capturedSiteVisitAddress;
 
   // Booking State Variables
   final bool _isPendingVerification = false;
@@ -833,62 +836,101 @@ Please feel free to contact us for more information.""";
   // NEW SITE VISIT FEATURES: PHOTO & LOCATION
   // ======================================================================
   Future<void> _pickAndUploadSiteVisitPhoto() async {
-    final File? file = await ImagePickerHelper.pickImage(
-      context: context,
-      title: 'Site Visit Photo',
-      subtitle: 'Take a picture with camera or select from storage',
-      imageQuality: 70,
-    );
+    final SiteVisitCaptureResult? result =
+        await Navigator.push<SiteVisitCaptureResult>(
+          context,
+          MaterialPageRoute(builder: (_) => const SiteVisitCameraScreen()),
+        );
 
-    if (file != null) {
-      setState(() => _isLoading = true);
-      try {
-        bool success = false;
+    if (result == null || !mounted) return;
 
-        final data = {
-          'site_visit_photo': await MultipartFile.fromFile(file.path),
-        };
+    setState(() => _isLoading = true);
+    try {
+      bool success = false;
 
-        if (widget.isAdmin) {
-          success = await context.read<AdminLeadProvider>().updateLeadStage(
-            _currentLead.id,
-            currentStage,
-            extraData: data,
-          );
-        } else {
-          final advisorCode =
-              context.read<AuthProvider>().currentUser?.advisorCode ?? '';
-          success = await context.read<AdvisorLeadProvider>().updateLeadStage(
-            _currentLead.id,
-            currentStage,
-            advisorCode,
-            extraData: data,
-          );
-        }
+      final data = <String, dynamic>{
+        'site_visit_photo': await MultipartFile.fromFile(result.file.path),
+        'site_visit_latitude': result.latitude,
+        'site_visit_longitude': result.longitude,
+        'site_visit_datetime': result.datetime,
+      };
 
-        if (success) {
-          // Sync with updated provider state to get the new photo URL
-          final updatedLeads = context.read<AdvisorLeadProvider>().leads;
-          final freshLead = updatedLeads.firstWhere(
-            (l) => l.id == _currentLead.id,
-            orElse: () => _currentLead,
-          );
-
-          setState(() {
-            _currentLead = freshLead;
-          });
-
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Photo uploaded successfully!')),
-            );
-          }
-        }
-      } catch (e) {
-        debugPrint('Upload Photo Error: $e');
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
+      if (widget.isAdmin) {
+        success = await context.read<AdminLeadProvider>().updateLeadStage(
+          _currentLead.id,
+          currentStage,
+          extraData: data,
+        );
+      } else {
+        final advisorCode =
+            context.read<AuthProvider>().currentUser?.advisorCode ?? '';
+        success = await context.read<AdvisorLeadProvider>().updateLeadStage(
+          _currentLead.id,
+          currentStage,
+          advisorCode,
+          extraData: data,
+        );
       }
+
+      if (success && mounted) {
+        final updatedLeads = widget.isAdmin
+            ? context.read<AdminLeadProvider>().leads
+            : context.read<AdvisorLeadProvider>().leads;
+        final freshLead = updatedLeads.firstWhere(
+          (l) => l.id == _currentLead.id,
+          orElse: () => _currentLead,
+        );
+
+        setState(() {
+          _capturedSiteVisitAddress = result.address;
+          _currentLead = LeadModel(
+            id: freshLead.id,
+            clientName: freshLead.clientName,
+            clientNumber: freshLead.clientNumber,
+            advisorCode: freshLead.advisorCode,
+            source: freshLead.source,
+            clientAge: freshLead.clientAge,
+            clientOccupation: freshLead.clientOccupation,
+            leadCategory: freshLead.leadCategory,
+            leadPotential: freshLead.leadPotential,
+            clientAddress: freshLead.clientAddress,
+            ownsHouse: freshLead.ownsHouse,
+            annualIncome: freshLead.annualIncome,
+            keyDecisionMaker: freshLead.keyDecisionMaker,
+            isPriority: freshLead.isPriority,
+            siteVisitPhoto: freshLead.siteVisitPhoto.isNotEmpty
+                ? freshLead.siteVisitPhoto
+                : _currentLead.siteVisitPhoto,
+            siteVisitLatitude: freshLead.siteVisitLatitude ?? result.latitude,
+            siteVisitLongitude:
+                freshLead.siteVisitLongitude ?? result.longitude,
+            siteVisitDatetime: freshLead.siteVisitDatetime.isNotEmpty
+                ? freshLead.siteVisitDatetime
+                : result.datetime,
+            stage: freshLead.stage,
+            propertyId: freshLead.propertyId,
+            unitId: freshLead.unitId,
+            callOutCome: freshLead.callOutCome,
+            reason: freshLead.reason,
+            notes: freshLead.notes,
+            reminder: freshLead.reminder,
+            meetingPoint: freshLead.meetingPoint,
+            communicationAttempt: freshLead.communicationAttempt,
+            createdAt: freshLead.createdAt,
+            updatedAt: freshLead.updatedAt,
+            description: freshLead.description,
+            advisorName: freshLead.advisorName,
+          );
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Site visit photo & location uploaded!')),
+        );
+      }
+    } catch (e) {
+      debugPrint('Upload Photo Error: $e');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -2360,19 +2402,14 @@ Please feel free to contact us for more information.""";
               ),
               const SizedBox(height: 12),
               if (_currentLead.siteVisitPhoto.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    _currentLead.siteVisitPhoto,
-                    height: 180,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (c, e, s) => Container(
-                      height: 180,
-                      color: Colors.grey[200],
-                      child: const Icon(Icons.broken_image, color: Colors.grey),
-                    ),
-                  ),
+                SiteVisitPhotoCard(
+                  imageUrl: _currentLead.siteVisitPhoto,
+                  latitude: _currentLead.siteVisitLatitude,
+                  longitude: _currentLead.siteVisitLongitude,
+                  datetime: _currentLead.siteVisitDatetime,
+                  initialAddress: _capturedSiteVisitAddress,
+                  heroTag: 'lead_site_visit_${_currentLead.id}',
+                  height: 200,
                 )
               else if (!widget.isAdmin)
                 InkWell(

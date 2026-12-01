@@ -58,13 +58,7 @@ class DealModel {
       return baseUrl + (sUrl.startsWith('/') ? sUrl.substring(1) : sUrl);
     }
 
-    // Safely parse the documents array and append base URL to files
-    List<dynamic> docs = json['property_docs'] is List ? json['property_docs'] : [];
-    List<dynamic> parsedDocs = docs.map((doc) {
-      String url = sanitizeUrl(doc['url']);
-      return {'title': doc['title'], 'url': url};
-    }).toList();
-
+    // Safely parse the documents array and separate any misplaced installment items
     List<dynamic> parseJsonList(dynamic value) {
       if (value is List) return value;
       if (value is String) {
@@ -74,6 +68,30 @@ class DealModel {
         } catch (_) {}
       }
       return [];
+    }
+
+    bool isInstallmentEntry(dynamic item) =>
+        item is Map &&
+        item.containsKey('amount') &&
+        (item.containsKey('date') || item.containsKey('due_date')) &&
+        !item.containsKey('url') &&
+        !item.containsKey('title');
+
+    List<dynamic> rawDocs = parseJsonList(json['property_docs']);
+    List<dynamic> parsedDocs = rawDocs
+        .where((doc) => doc is Map && !isInstallmentEntry(doc))
+        .map((doc) {
+          String url = sanitizeUrl(doc['url']);
+          return {'title': doc['title'], 'url': url};
+        })
+        .toList();
+
+    List<dynamic> parsedInstallments = parseJsonList(json['installments']);
+    if (parsedInstallments.isEmpty) {
+      final misplaced = rawDocs.where(isInstallmentEntry).toList();
+      if (misplaced.isNotEmpty) {
+        parsedInstallments = misplaced;
+      }
     }
 
     return DealModel(
@@ -98,7 +116,7 @@ class DealModel {
       tokenDate: json['token_date']?.toString(),
       propertyDocs: parsedDocs,
       paymentPlan: json['payment_plan'],
-      installments: parseJsonList(json['installments']),
+      installments: parsedInstallments,
       paymentAmount: json['payment_amount']?.toString(),
       paymentStatus: json['payment_status']?.toString() ?? 'Pending',
       createdAt: json['created_at']?.toString() ?? '',

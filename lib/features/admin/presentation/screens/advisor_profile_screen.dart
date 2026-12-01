@@ -324,7 +324,7 @@ class _AdvisorProfileScreenState extends State<AdvisorProfileScreen> {
                     _infoRow(
                       Icons.percent,
                       'Commission Slab',
-                      PipHelper.formatPip(double.tryParse(p.slab) ?? 0),
+                      (p.slab),
                       primaryBlue,
                     ),
                     _divider(),

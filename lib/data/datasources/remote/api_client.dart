@@ -789,4 +789,10 @@ abstract class ApiClient {
   Future<dynamic> exportAdvisorIncomeData(
     @Query("advisor_code") String? advisorCode,
   );
+
+  // ==========================================
+  // 20. Firebase Notifications & FCM
+  // ==========================================
+  @POST("/advisor/fcm-token")
+  Future<dynamic> saveAdvisorFcmToken(@Body() Map<String, dynamic> body);
 }

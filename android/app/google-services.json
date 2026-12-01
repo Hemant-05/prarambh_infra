@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "837111735650",
+    "project_id": "prarambhinfra-4e5bd",
+    "storage_bucket": "prarambhinfra-4e5bd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:837111735650:android:a8e1ec29d6287a99adf83b",
+        "android_client_info": {
+          "package_name": "com.example.prarambh_infra"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5stbktlmiXXycVHVfZDhnoVOd6w7cQRA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:837111735650:android:599641d81d2b56b0adf83b",
+        "android_client_info": {
+          "package_name": "com.prarambh.infra"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA5stbktlmiXXycVHVfZDhnoVOd6w7cQRA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

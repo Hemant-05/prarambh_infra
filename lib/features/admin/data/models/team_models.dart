@@ -7,6 +7,7 @@ class AdvisorNode {
   final String code;
   final String avatarUrl;
   final String createdAt;
+  final String status;
   final List<AdvisorNode> children;
 
   AdvisorNode({
@@ -16,6 +17,7 @@ class AdvisorNode {
     required this.code,
     required this.avatarUrl,
     required this.createdAt,
+    this.status = 'Active',
     this.children = const [],
   });
 
@@ -42,6 +44,7 @@ class AdvisorNode {
       code: (json['code'] ?? json['Advisor_code'] ?? '').toString(),
       avatarUrl: avatarUrl,
       createdAt: json['created_at']?.toString().split(' ')[0] ?? '',
+      status: (json['status'] ?? 'Active').toString(),
       children: childrenList
           .whereType<Map>()
           .map(

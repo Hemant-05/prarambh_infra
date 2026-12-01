@@ -259,8 +259,9 @@ class _AdminRecruitmentDashboardScreenState
                           : isTerminated
                               ? Colors.red
                               : Colors.orange;
-                  final String displayStatus =
-                      isTerminated ? 'Terminated' : applicant.status;
+                  final String displayStatus = applicant.status.trim().isNotEmpty
+                      ? applicant.status
+                      : (isTerminated ? 'Suspended' : 'Pending');
 
                   return GestureDetector(
                     onTap: () async {
@@ -338,41 +339,65 @@ class _AdminRecruitmentDashboardScreenState
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.phone,
-                                      size: 10,
-                                      color: secondaryTextColor,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      applicant.phone,
-                                      style: GoogleFonts.montserrat(
-                                        fontSize: 10,
-                                        color: secondaryTextColor,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Icon(
-                                      Icons.email,
-                                      size: 10,
-                                      color: secondaryTextColor,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        applicant.email,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.montserrat(
-                                          fontSize: 10,
+                                if (applicant.phone.isNotEmpty ||
+                                    applicant.email.isNotEmpty ||
+                                    applicant.advisorCode.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      if (applicant.phone.isNotEmpty) ...[
+                                        Icon(
+                                          Icons.phone,
+                                          size: 10,
                                           color: secondaryTextColor,
                                         ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          applicant.phone,
+                                          style: GoogleFonts.montserrat(
+                                            fontSize: 10,
+                                            color: secondaryTextColor,
+                                          ),
+                                        ),
+                                        if (applicant.email.isNotEmpty)
+                                          const SizedBox(width: 12),
+                                      ],
+                                      if (applicant.email.isNotEmpty) ...[
+                                        Icon(
+                                          Icons.email,
+                                          size: 10,
+                                          color: secondaryTextColor,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            applicant.email,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.montserrat(
+                                              fontSize: 10,
+                                              color: secondaryTextColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ] else if (applicant.phone.isEmpty &&
+                                          applicant.advisorCode.isNotEmpty) ...[
+                                        Icon(
+                                          Icons.badge_outlined,
+                                          size: 10,
+                                          color: secondaryTextColor,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          applicant.advisorCode,
+                                          style: GoogleFonts.montserrat(
+                                            fontSize: 10,
+                                            color: secondaryTextColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -606,8 +631,15 @@ class _AdminRecruitmentDashboardScreenState
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,
-                    children:
-                        ['All', 'Active', 'Pending', 'Reviewing', 'Terminated'].map((status) {
+                    children: [
+                      'All',
+                      'Active',
+                      'Pending',
+                      'Reviewing',
+                      'Terminated',
+                      'Inactive',
+                      'Suspended',
+                    ].map((status) {
                           final isSelected = selectedStatus == status;
                           return GestureDetector(
                             onTap: () {

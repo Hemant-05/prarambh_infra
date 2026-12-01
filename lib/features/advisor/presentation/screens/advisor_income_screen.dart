@@ -481,16 +481,24 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
             ),
             columnSpacing: 24,
             horizontalMargin: 16,
-            dataRowHeight: 55,
+            dataRowMinHeight: 52,
+            dataRowMaxHeight: 56,
             columns: [
               _tableHeader("DATE"),
               _tableHeader("PROJECT"),
               _tableHeader("UNIT"),
               _tableHeader("CLIENT"),
-              _tableHeader("GROSS", isNumeric: true),
+              _tableHeader("INCOME ID", isNumeric: true),
+              _tableHeader("DEAL ID", isNumeric: true),
+              _tableHeader("INST."),
+              _tableHeader("SQ.FT", isNumeric: true),
+              _tableHeader("COMM/SQ.FT", isNumeric: true),
+              _tableHeader("GROSS CV", isNumeric: true),
+              _tableHeader("NET CV", isNumeric: true),
               _tableHeader("SLAB", isNumeric: true),
+              _tableHeader("EMI %", isNumeric: true),
+              _tableHeader("TOTAL COMM", isNumeric: true),
               _tableHeader("INST. COMM", isNumeric: true),
-              _tableHeader("NET", isNumeric: true),
               _tableHeader("STATUS"),
             ],
             rows: txs.map((tx) {
@@ -500,23 +508,66 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
               final statusColor = isPaid
                   ? Colors.green
                   : (isUnverified ? Colors.red : Colors.orange);
+              final dateText = tx.formattedDate.isNotEmpty
+                  ? tx.formattedDate
+                  : tx.installmentDate;
+              final clientText = (tx.clientName?.trim().isNotEmpty ?? false)
+                  ? tx.clientName!
+                  : 'N/A';
 
               return DataRow(
                 cells: [
-                  DataCell(_tableCell(tx.formattedDate)),
+                  DataCell(_tableCell(dateText)),
                   DataCell(_tableCell(tx.projectName, isBold: true)),
                   DataCell(_tableCell(tx.unitNumber)),
-                  DataCell(_tableCell(tx.clientName ?? 'N/A')),
-                  DataCell(_tableCell(PipHelper.formatPip(tx.gross),
-                      isNumeric: true)),
-                  DataCell(_tableCell(tx.slab.toStringAsFixed(0),
-                      isNumeric: true)),
-                  DataCell(_tableCell(
+                  DataCell(_tableCell(clientText)),
+                  DataCell(_tableCell('#${tx.incomeId}', isNumeric: true)),
+                  DataCell(_tableCell('#${tx.dealId}', isNumeric: true)),
+                  DataCell(
+                    _tableCell('${tx.installmentIndex}/${tx.totalInstallments}'),
+                  ),
+                  DataCell(_tableCell('${tx.totalSqft}', isNumeric: true)),
+                  DataCell(
+                    _tableCell(
+                      _formatNumber(tx.commissionPerSqft),
+                      isNumeric: true,
+                    ),
+                  ),
+                  DataCell(
+                    _tableCell(
+                      PipHelper.formatPip(tx.gross),
+                      isNumeric: true,
+                    ),
+                  ),
+                  DataCell(
+                    _tableCell(
+                      PipHelper.formatPip(tx.net),
+                      isNumeric: true,
+                      isBold: true,
+                    ),
+                  ),
+                  DataCell(
+                    _tableCell(_formatNumber(tx.slab), isNumeric: true),
+                  ),
+                  DataCell(
+                    _tableCell(
+                      '${_formatNumber(tx.emiPercentage)}%',
+                      isNumeric: true,
+                    ),
+                  ),
+                  DataCell(
+                    _tableCell(
+                      PipHelper.formatPip(tx.totalCommission),
+                      isNumeric: true,
+                    ),
+                  ),
+                  DataCell(
+                    _tableCell(
                       PipHelper.formatPip(tx.installmentCommission),
                       isNumeric: true,
-                      color: isPaid ? Colors.green : null)),
-                  DataCell(_tableCell(PipHelper.formatPip(tx.net),
-                      isNumeric: true, isBold: true)),
+                      color: isPaid ? Colors.green : null,
+                    ),
+                  ),
                   DataCell(
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -572,6 +623,13 @@ class _MyIncomeAnalyticsScreenState extends State<MyIncomeAnalyticsScreen> {
         color: color ?? AppColors.getTextColor(context),
       ),
     );
+  }
+
+  String _formatNumber(double value) {
+    if (value == value.truncateToDouble()) {
+      return value.toStringAsFixed(0);
+    }
+    return value.toStringAsFixed(2);
   }
 
   Widget _headerCell(String text, {TextAlign textAlign = TextAlign.left}) {

@@ -82,28 +82,31 @@ class IncomeTransaction {
   });
 
   factory IncomeTransaction.fromJson(Map<String, dynamic> json) {
+    int parseInt(dynamic val, {int fallback = 0}) =>
+        (num.tryParse(val?.toString() ?? '') ?? fallback).toInt();
+
+    double parseDouble(dynamic val) =>
+        double.tryParse(val?.toString() ?? '') ?? 0.0;
+
     return IncomeTransaction(
-      incomeId: json['income_id'] ?? 0,
-      dealId: json['deal_id'] ?? 0,
-      totalSqft: json['total_sqft'] ?? 0,
-      commissionPerSqft:
-          double.tryParse(json['commission_per_sqft'].toString()) ?? 0.0,
-      totalCommission:
-          double.tryParse(json['total_commission'].toString()) ?? 0.0,
-      installmentCommission:
-          double.tryParse(json['installment_commission'].toString()) ?? 0.0,
-      installmentIndex: json['installment_index'] ?? 1,
-      totalInstallments: json['total_installments'] ?? 1,
-      status: json['status'] ?? 'Pending',
-      installmentDate: json['installment_date'] ?? '',
-      projectName: json['project_name'] ?? 'Unknown Project',
-      unitNumber: json['unit_number'] ?? 'N/A',
-      clientName: json['client_name'],
-      formattedDate: json['formatted_date'] ?? '',
-      gross: double.tryParse(json['gross'].toString()) ?? 0.0,
-      net: double.tryParse(json['net'].toString()) ?? 0.0,
-      slab: double.tryParse(json['slab'].toString()) ?? 0.0,
-      emiPercentage: double.tryParse(json['emi_percentage'].toString()) ?? 0.0,
+      incomeId: parseInt(json['income_id']),
+      dealId: parseInt(json['deal_id']),
+      totalSqft: parseInt(json['total_sqft']),
+      commissionPerSqft: parseDouble(json['commission_per_sqft']),
+      totalCommission: parseDouble(json['total_commission']),
+      installmentCommission: parseDouble(json['installment_commission']),
+      installmentIndex: parseInt(json['installment_index'], fallback: 1),
+      totalInstallments: parseInt(json['total_installments'], fallback: 1),
+      status: json['status']?.toString() ?? 'Pending',
+      installmentDate: json['installment_date']?.toString() ?? '',
+      projectName: json['project_name']?.toString() ?? 'Unknown Project',
+      unitNumber: json['unit_number']?.toString() ?? 'N/A',
+      clientName: json['client_name']?.toString(),
+      formattedDate: json['formatted_date']?.toString() ?? '',
+      gross: parseDouble(json['gross']),
+      net: parseDouble(json['net']),
+      slab: parseDouble(json['slab']),
+      emiPercentage: parseDouble(json['emi_percentage']),
     );
   }
 }

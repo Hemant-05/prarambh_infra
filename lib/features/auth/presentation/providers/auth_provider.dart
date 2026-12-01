@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:prarambh_infra/core/services/notification_service.dart';
 import 'package:prarambh_infra/core/utils/ui_helper.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -42,6 +44,9 @@ class AuthProvider extends ChangeNotifier with ErrorHandlerMixin {
 
     try {
       _currentUser = await authRepository.loginAdvisor(password, advisorCode);
+      unawaited(
+        NotificationService.instance.syncFcmToken(_currentUser?.advisorCode),
+      );
       setLoading(false);
       return true;
     } catch (e) {
@@ -75,6 +80,9 @@ class AuthProvider extends ChangeNotifier with ErrorHandlerMixin {
         _currentUser = await authRepository.loginUser(identifier, password);
       }
 
+      unawaited(
+        NotificationService.instance.syncFcmToken(_currentUser?.advisorCode),
+      );
       notifyListeners();
       return true; // Success! Splash screen can now route to Dashboard.
 
@@ -86,6 +94,7 @@ class AuthProvider extends ChangeNotifier with ErrorHandlerMixin {
   }
 
   Future<void> logout() async {
+    NotificationService.instance.clearActiveAdvisor();
     await authRepository.clearCredentials();
     _currentUser = null;
     notifyListeners();
