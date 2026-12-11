@@ -63,7 +63,14 @@ class AdminLeadRepository {
   Future<bool> addLead(Map<String, dynamic> data) async {
     try {
       final response = await apiClient.addLead(data);
-      return response['status'] == true || response['status'] == 'success';
+      if (response is Map &&
+          (response['status'] == true || response['status'] == 'success')) {
+        return true;
+      }
+      throw Exception(
+        (response is Map ? response['message']?.toString() : null) ??
+            'Failed to add lead',
+      );
     } catch (e) { rethrow; }
   }
 

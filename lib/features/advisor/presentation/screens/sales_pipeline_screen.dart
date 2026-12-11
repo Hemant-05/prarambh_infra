@@ -11,8 +11,10 @@ import 'package:provider/provider.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../advisor/presentation/screens/lead_details_screen.dart';
 import '../../../../core/utils/access_helper.dart';
+import '../../../../core/utils/duplicate_lead_helper.dart';
 import '../../../../core/utils/lead_filter_helper.dart'; // NEW
 import '../../../../core/utils/excel_helper.dart';
+import '../../../../core/utils/ui_helper.dart';
 
 class SalesPipelineScreen extends StatefulWidget {
   const SalesPipelineScreen({super.key});
@@ -167,18 +169,36 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
                     : () async {
                         if (!formKey.currentState!.validate()) return;
 
+                        final provider = this.context.read<AdvisorLeadProvider>();
+                        final phone = phoneCtrl.text.trim();
+                        final localMatch =
+                            DuplicateLeadHelper.findMatchingLeadByPhone(
+                          provider.leads,
+                          phone,
+                        );
+                        if (localMatch != null) {
+                          Navigator.pop(context);
+                          if (!mounted) return;
+                          await DuplicateLeadHelper.showDuplicateLeadDialog(
+                            this.context,
+                            phone: phone,
+                            existingLead: localMatch,
+                            isAdmin: false,
+                          );
+                          return;
+                        }
+
                         setDialogState(() => isSubmitting = true);
                         final advisorCode =
-                            context
+                            this.context
                                 .read<AuthProvider>()
                                 .currentUser
                                 ?.advisorCode ??
                             '';
 
-                        final provider = context.read<AdvisorLeadProvider>();
                         final success = await provider.addLead({
-                          "client_name": nameCtrl.text,
-                          "client_number": phoneCtrl.text,
+                          "client_name": nameCtrl.text.trim(),
+                          "client_number": phone,
                           "advisor_code": advisorCode,
                           "source": "Generated",
                           "stage": "suspecting",
@@ -187,8 +207,27 @@ class _SalesPipelineScreenState extends State<SalesPipelineScreen>
                         if (success && mounted) {
                           Navigator.pop(context);
                           _tabController.animateTo(0);
-                        } else {
+                          UIHelper.showSuccess(
+                            this.context,
+                            'Lead added successfully!',
+                          );
+                        } else if (mounted) {
                           setDialogState(() => isSubmitting = false);
+                          final errMsg =
+                              provider.errorMessage ?? 'Failed to add lead.';
+                          if (errMsg.toLowerCase().contains('exist') ||
+                              errMsg.toLowerCase().contains('already') ||
+                              errMsg.toLowerCase().contains('duplicate')) {
+                            Navigator.pop(context);
+                            await DuplicateLeadHelper.showDuplicateLeadDialog(
+                              this.context,
+                              phone: phone,
+                              serverMessage: errMsg,
+                              isAdmin: false,
+                            );
+                          } else {
+                            UIHelper.showError(this.context, errMsg);
+                          }
                         }
                       },
                 child: isSubmitting

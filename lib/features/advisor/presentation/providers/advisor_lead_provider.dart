@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:prarambh_infra/core/utils/ui_helper.dart';
 import '../../../admin/data/models/lead_models.dart';
 import '../../data/repositories/advisor_lead_repository.dart';
 
@@ -9,10 +10,12 @@ class AdvisorLeadProvider extends ChangeNotifier {
   List<LeadModel> _leads = [];
   bool _isLoading = false;
   bool _isSaving = false;
+  String? _errorMessage;
 
   List<LeadModel> get leads => _leads;
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
+  String? get errorMessage => _errorMessage;
 
   int? _initialPipelineTabIndex;
   int? get initialPipelineTabIndex => _initialPipelineTabIndex;
@@ -39,16 +42,20 @@ class AdvisorLeadProvider extends ChangeNotifier {
   }
 
   Future<bool> addLead(Map<String, dynamic> data, String advisorCode) async {
-    _isSaving = true; notifyListeners();
+    _isSaving = true;
+    _errorMessage = null;
+    notifyListeners();
     try {
       final success = await repository.addLead(data);
       if (success) await fetchLeads(advisorCode: advisorCode);
       return success;
     } catch (e) {
       debugPrint('Add Lead Error: $e');
+      _errorMessage = UIHelper.summarizeError(e.toString());
       return false;
     } finally {
-      _isSaving = false; notifyListeners();
+      _isSaving = false;
+      notifyListeners();
     }
   }
 

@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/duplicate_lead_helper.dart';
+import '../../../../core/utils/ui_helper.dart';
 import '../providers/admin_lead_provider.dart';
 
 class AdminAddLeadDialog extends StatefulWidget {
@@ -40,13 +42,31 @@ class _AdminAddLeadDialogState extends State<AdminAddLeadDialog> {
       return;
     }
 
+    final provider = context.read<AdminLeadProvider>();
+    final phone = _phoneController.text.trim();
+    final localMatch = DuplicateLeadHelper.findMatchingLeadByPhone([
+      ...provider.leads,
+      ...provider.unassignedLeads,
+      ...provider.priorityLeads,
+    ], phone);
+
+    if (localMatch != null) {
+      final rootNavigator = Navigator.of(context, rootNavigator: false);
+      Navigator.pop(context);
+      await DuplicateLeadHelper.showDuplicateLeadDialog(
+        rootNavigator.context,
+        phone: phone,
+        existingLead: localMatch,
+        isAdmin: true,
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
 
-    final provider = context.read<AdminLeadProvider>();
-
     final data = {
-      "client_name": _nameController.text,
-      "client_number": _phoneController.text,
+      "client_name": _nameController.text.trim(),
+      "client_number": phone,
       "source": "Generated", // Default source
       "stage": "suspecting", // Default stage
     };
@@ -61,9 +81,22 @@ class _AdminAddLeadDialogState extends State<AdminAddLeadDialog> {
           const SnackBar(content: Text('Lead added successfully!')),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to add lead.')),
-        );
+        final errMsg = provider.errorMessage ?? 'Failed to add lead.';
+        provider.clearError();
+        if (errMsg.toLowerCase().contains('exist') ||
+            errMsg.toLowerCase().contains('already') ||
+            errMsg.toLowerCase().contains('duplicate')) {
+          final rootContext = Navigator.of(context).context;
+          Navigator.pop(context);
+          await DuplicateLeadHelper.showDuplicateLeadDialog(
+            rootContext,
+            phone: phone,
+            serverMessage: errMsg,
+            isAdmin: true,
+          );
+        } else {
+          UIHelper.showError(context, errMsg);
+        }
       }
     }
   }
